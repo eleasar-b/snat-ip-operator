@@ -1,0 +1,116 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: snatippools.ipam.ebyte.ch
+spec:
+  conversion:
+    strategy: None
+  group: ipam.ebyte.ch
+  names:
+    kind: SNATIPPool
+    listKind: SNATIPPoolList
+    plural: snatippools
+    shortNames:
+    - snatpool
+    singular: snatippool
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.allocated
+      name: Allocated
+      priority: 0
+      type: integer
+    - jsonPath: .status.capacity
+      name: Capacity
+      priority: 0
+      type: integer
+    - jsonPath: .spec.providerRef
+      name: Provider
+      priority: 0
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              cidrs:
+                description: IPv4-CIDRs, aus denen SNAT-IPs vergeben werden.
+                items:
+                  type: string
+                minItems: 1
+                type: array
+              providerRef:
+                description: Name des Firewall-Providers aus der Operator-Konfiguration.
+                type: string
+              quarantine:
+                description: Quarantäne freigegebener IPs.
+                properties:
+                  duration:
+                    description: Dauer als Go-Duration, z. B. 720h. Default 720h (30 Tage).
+                    pattern: ^([0-9]+(\.[0-9]+)?(h|m|s))+$
+                    type: string
+                type: object
+              reserved:
+                description: Einzelne IPs innerhalb der CIDRs, die nie vergeben werden.
+                items:
+                  type: string
+                type: array
+              targets:
+                description: 'Provider-spezifische Ziele der SNAT-Regel. Bei UniFi: Namen der ausgehenden Netzwerke.'
+                items:
+                  type: string
+                minItems: 1
+                type: array
+            required:
+            - cidrs
+            - providerRef
+            - targets
+            type: object
+          status:
+            properties:
+              allocated:
+                format: int32
+                type: integer
+              capacity:
+                format: int32
+                type: integer
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              quarantined:
+                items:
+                  properties:
+                    formerNamespace:
+                      type: string
+                    ip:
+                      type: string
+                    releasedAt:
+                      format: date-time
+                      type: string
+                    until:
+                      format: date-time
+                      type: string
+                  type: object
+                type: array
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

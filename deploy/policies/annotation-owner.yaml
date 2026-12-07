@@ -1,0 +1,47 @@
+# Nur das Portal (und Cluster-Admins) dürfen die SNAT-Annotation setzen, ändern oder entfernen.
+# Den Service Account des Portals in der Liste unten anpassen.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: snat-annotation-owner
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - cilium.io
+        apiVersions:
+          - "*"
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - ciliumpodippools
+  variables:
+    - name: key
+      expression: "'ipam.ebyte.ch/snat-ip-pool'"
+    - name: newValue
+      expression: >-
+        has(object.metadata.annotations) && variables.key in object.metadata.annotations
+        ? object.metadata.annotations[variables.key] : ''
+    - name: oldValue
+      expression: >-
+        oldObject != null && has(oldObject.metadata.annotations) && variables.key in oldObject.metadata.annotations
+        ? oldObject.metadata.annotations[variables.key] : ''
+    - name: allowedUsers
+      expression: "['system:serviceaccount:paas-portal:paas-portal']"
+  validations:
+    - expression: >-
+        variables.newValue == variables.oldValue ||
+        request.userInfo.username in variables.allowedUsers ||
+        'system:masters' in request.userInfo.groups
+      message: Die Annotation ipam.ebyte.ch/snat-ip-pool darf nur das Self-Service-Portal setzen
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: snat-annotation-owner
+spec:
+  policyName: snat-annotation-owner
+  validationActions:
+    - Deny

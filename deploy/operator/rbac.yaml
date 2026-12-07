@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: snat-ip-operator
+  namespace: snat-ip-operator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: snat-ip-operator
+rules:
+  # Cilium-Pools lesen; patch nur für den eigenen Finalizer (JSON-Patch)
+  - apiGroups:
+      - cilium.io
+    resources:
+      - ciliumpodippools
+    verbs:
+      - get
+      - list
+      - watch
+      - patch
+  - apiGroups:
+      - ipam.ebyte.ch
+    resources:
+      - snatippools
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ipam.ebyte.ch
+    resources:
+      - snatipallocations
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - delete
+  - apiGroups:
+      - ipam.ebyte.ch
+    resources:
+      - snatippools/status
+      - snatipallocations/status
+    verbs:
+      - get
+      - patch
+      - update
+  - apiGroups:
+      - ""
+      - events.k8s.io
+    resources:
+      - events
+    verbs:
+      - get
+      - list
+      - create
+      - patch
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: snat-ip-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: snat-ip-operator
+subjects:
+  - kind: ServiceAccount
+    name: snat-ip-operator
+    namespace: snat-ip-operator
+---
+# Leader Election nur im eigenen Namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: snat-ip-operator-leader-election
+  namespace: snat-ip-operator
+rules:
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: snat-ip-operator-leader-election
+  namespace: snat-ip-operator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: snat-ip-operator-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: snat-ip-operator
+    namespace: snat-ip-operator

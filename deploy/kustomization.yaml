@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - crds/snatippools.yaml
+  - crds/snatipallocations.yaml
+  - operator/namespace.yaml
+  - operator/rbac.yaml
+  - operator/configmap.yaml
+  - operator/deployment.yaml
+  - policies/namespace-pool-name.yaml
+  - policies/podippool-ipv4-only.yaml
+  - policies/annotation-owner.yaml
+images:
+  - name: ghcr.io/eleasar-b/snat-ip-operator
+    newTag: main

@@ -1,0 +1,16 @@
+# Beispiel-Pool. CIDR, Targets und providerRef an die Umgebung anpassen.
+# providerRef: dry-run legt keine echten Regeln an (InMemory-Provider).
+apiVersion: ipam.ebyte.ch/v1alpha1
+kind: SNATIPPool
+metadata:
+  name: general
+spec:
+  cidrs:
+    - 10.64.0.0/24
+  reserved:
+    - 10.64.0.1
+  targets:
+    - General
+  quarantine:
+    duration: 720h
+  providerRef: dry-run

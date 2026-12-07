@@ -1,0 +1,33 @@
+# Ein Namespace darf nur den CiliumPodIPPool mit seinem eigenen Namen verwenden (1:1).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: snat-namespace-pool-name
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - namespaces
+  validations:
+    - expression: >-
+        !has(object.metadata.annotations) ||
+        !('ipam.cilium.io/ip-pool' in object.metadata.annotations) ||
+        object.metadata.annotations['ipam.cilium.io/ip-pool'] == object.metadata.name
+      message: ipam.cilium.io/ip-pool muss dem Namespace-Namen entsprechen
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: snat-namespace-pool-name
+spec:
+  policyName: snat-namespace-pool-name
+  validationActions:
+    - Deny

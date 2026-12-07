@@ -1,0 +1,100 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: snatipallocations.ipam.ebyte.ch
+spec:
+  conversion:
+    strategy: None
+  group: ipam.ebyte.ch
+  names:
+    kind: SNATIPAllocation
+    listKind: SNATIPAllocationList
+    plural: snatipallocations
+    shortNames:
+    - snatalloc
+    singular: snatipallocation
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.ip
+      name: IP
+      priority: 0
+      type: string
+    - jsonPath: .spec.snatIPPoolRef
+      name: Pool
+      priority: 0
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      priority: 0
+      type: string
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          spec:
+            properties:
+              ip:
+                description: Vergebene SNAT-IP.
+                type: string
+                x-kubernetes-validations:
+                - message: ip ist unveränderlich
+                  rule: self == oldSelf
+              podIPPoolRef:
+                description: Name des CiliumPodIPPool (= Namespace).
+                type: string
+                x-kubernetes-validations:
+                - message: podIPPoolRef ist unveränderlich
+                  rule: self == oldSelf
+              snatIPPoolRef:
+                description: Name des SNATIPPool, aus dem die IP stammt.
+                type: string
+                x-kubernetes-validations:
+                - message: snatIPPoolRef ist unveränderlich
+                  rule: self == oldSelf
+            required:
+            - ip
+            - podIPPoolRef
+            - snatIPPoolRef
+            type: object
+          status:
+            properties:
+              conditions:
+                items:
+                  properties:
+                    lastTransitionTime:
+                      format: date-time
+                      type: string
+                    message:
+                      type: string
+                    reason:
+                      type: string
+                    status:
+                      type: string
+                    type:
+                      type: string
+                  type: object
+                type: array
+              rules:
+                items:
+                  properties:
+                    id:
+                      type: string
+                    sourceCidr:
+                      type: string
+                    target:
+                      type: string
+                  type: object
+                type: array
+              sourceCidrs:
+                items:
+                  type: string
+                type: array
+            type: object
+        required:
+        - spec
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
