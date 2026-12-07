@@ -1,7 +1,7 @@
 namespace SnatIpOperator.Entities;
 
 /// <summary>
-/// Vereinfachte Kubernetes-Condition (metav1.Condition).
+/// Simplified Kubernetes condition (metav1.Condition).
 /// </summary>
 public sealed class Condition
 {
@@ -19,8 +19,8 @@ public sealed class Condition
 public static class ConditionListExtensions
 {
     /// <summary>
-    /// Setzt eine Condition. LastTransitionTime ändert nur, wenn sich der Status ändert.
-    /// Gibt true zurück, wenn sich irgendetwas geändert hat.
+    /// Sets a condition. LastTransitionTime only changes when the status changes.
+    /// Returns true if anything changed.
     /// </summary>
     public static bool Set(this List<Condition> conditions, string type, bool status, string reason, string message, TimeProvider time)
     {

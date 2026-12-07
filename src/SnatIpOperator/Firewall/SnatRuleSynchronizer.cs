@@ -1,8 +1,8 @@
 namespace SnatIpOperator.Firewall;
 
 /// <summary>
-/// Gleicht die Regeln einer Allocation mit dem Soll-Zustand ab. Zustandslos: Wahrheit ist die Firewall,
-/// identifiziert über die Allocation-UID in der Regelbeschreibung.
+/// Reconciles the rules of an allocation with the desired state. Stateless: the firewall is the source of truth,
+/// rules are identified by the allocation UID in their description.
 /// </summary>
 public static class SnatRuleSynchronizer
 {
@@ -11,7 +11,7 @@ public static class SnatRuleSynchronizer
     public sealed record SyncResult(IReadOnlyList<SnatRule> Rules, int Created, int Updated, int Deleted);
 
     /// <summary>
-    /// Stellt sicher, dass für jede Kombination aus Quell-CIDR und Ziel genau eine aktive Regel existiert.
+    /// Ensures exactly one enabled rule exists for every combination of source CIDR and target.
     /// </summary>
     public static async Task<SyncResult> SyncAllocationAsync(ISnatProvider provider, DesiredAllocation desired, CancellationToken cancellationToken)
     {
@@ -53,7 +53,7 @@ public static class SnatRuleSynchronizer
                     existing.Remove(rule);
                 }
 
-                // Doppelte Regeln für dieselbe Kombination entfernen
+                // Remove duplicate rules for the same combination
                 foreach (var duplicate in matches.Skip(1))
                 {
                     await provider.DeleteRuleAsync(duplicate.Id, cancellationToken);
@@ -62,7 +62,7 @@ public static class SnatRuleSynchronizer
             }
         }
 
-        // Regeln für Quellen oder Ziele, die nicht mehr gewünscht sind
+        // Rules for sources or targets that are no longer desired
         foreach (var stale in existing)
         {
             await provider.DeleteRuleAsync(stale.Id, cancellationToken);
@@ -72,7 +72,7 @@ public static class SnatRuleSynchronizer
         return new SyncResult(result, created, updated, deleted);
     }
 
-    /// <summary>Entfernt alle Regeln einer Allocation.</summary>
+    /// <summary>Deletes all rules of an allocation.</summary>
     public static async Task<int> DeleteAllocationRulesAsync(ISnatProvider provider, RuleMarker marker, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(provider);
@@ -87,8 +87,8 @@ public static class SnatRuleSynchronizer
     }
 
     /// <summary>
-    /// Entfernt Regeln dieses Clusters, zu denen keine Allocation mehr existiert.
-    /// Regeln anderer Cluster bleiben unberührt.
+    /// Deletes rules of this cluster whose allocation no longer exists.
+    /// Rules of other clusters are left untouched.
     /// </summary>
     public static async Task<int> DeleteOrphansAsync(
         ISnatProvider provider,

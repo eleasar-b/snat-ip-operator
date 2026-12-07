@@ -11,8 +11,8 @@ using SnatIpOperator.Firewall.UniFi;
 namespace SnatIpOperator.Tests;
 
 /// <summary>
-/// Prüft Pfade und Payloads gegen eine nachgebaute v2-NAT-API.
-/// Das echte Verhalten der Konsole klärt der Spike in spike/unifi-nat-spike.sh.
+/// Verifies paths and payloads against an emulated v2 NAT API.
+/// The real console behaviour is verified by the spike in spike/unifi-nat-spike.sh.
 /// </summary>
 public sealed class UniFiSnatProviderTests : IDisposable
 {
@@ -74,10 +74,10 @@ public sealed class UniFiSnatProviderTests : IDisposable
     [Fact]
     public async Task Unknown_network_fails_clearly()
     {
-        var spec = new SnatRuleSpec(new RuleMarker("silv", "team-a", "uid-a"), "10.62.20.0/26", "Gibtsnicht", "10.64.0.5");
+        var spec = new SnatRuleSpec(new RuleMarker("silv", "team-a", "uid-a"), "10.62.20.0/26", "DoesNotExist", "10.64.0.5");
 
         var error = await Assert.ThrowsAsync<SnatProviderException>(() => provider.CreateRuleAsync(spec, token));
-        Assert.Contains("Gibtsnicht", error.Message, StringComparison.Ordinal);
+        Assert.Contains("DoesNotExist", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

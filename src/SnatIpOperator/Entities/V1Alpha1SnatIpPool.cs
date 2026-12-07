@@ -6,7 +6,7 @@ using KubeOps.Abstractions.Entities.Attributes;
 namespace SnatIpOperator.Entities;
 
 /// <summary>
-/// Range von SNAT-IPs, aus dem der Operator pro Namespace eine IP vergibt.
+/// Range of SNAT IPs from which the operator assigns one IP per namespace.
 /// </summary>
 [KubernetesEntity(Group = Constants.Group, ApiVersion = "v1alpha1", Kind = "SNATIPPool", PluralName = "snatippools")]
 [EntityScope(EntityScope.Cluster)]
@@ -19,29 +19,29 @@ public sealed class V1Alpha1SnatIpPool : CustomKubernetesEntity<V1Alpha1SnatIpPo
     public sealed class EntitySpec
     {
         [Required]
-        [Description("IPv4-CIDRs, aus denen SNAT-IPs vergeben werden.")]
+        [Description("IPv4 CIDRs from which SNAT IPs are allocated.")]
         [Items(minItems: 1)]
         public List<string> Cidrs { get; set; } = [];
 
-        [Description("Einzelne IPs innerhalb der CIDRs, die nie vergeben werden.")]
+        [Description("Individual IPs within the CIDRs that are never allocated.")]
         public List<string> Reserved { get; set; } = [];
 
         [Required]
-        [Description("Provider-spezifische Ziele der SNAT-Regel. Bei UniFi: Namen der ausgehenden Netzwerke.")]
+        [Description("Provider-specific targets of the SNAT rules. For UniFi: names of the outbound networks.")]
         [Items(minItems: 1)]
         public List<string> Targets { get; set; } = [];
 
-        [Description("Quarantäne freigegebener IPs.")]
+        [Description("Quarantine of released IPs.")]
         public QuarantineSpec Quarantine { get; set; } = new();
 
         [Required]
-        [Description("Name des Firewall-Providers aus der Operator-Konfiguration.")]
+        [Description("Name of the firewall provider in the operator configuration.")]
         public string ProviderRef { get; set; } = string.Empty;
     }
 
     public sealed class QuarantineSpec
     {
-        [Description("Dauer als Go-Duration, z. B. 720h. Default 720h (30 Tage).")]
+        [Description("Duration in Go format, e.g. 720h. Defaults to 720h (30 days).")]
         [Pattern(@"^([0-9]+(\.[0-9]+)?(h|m|s))+$")]
         public string Duration { get; set; } = "720h";
     }

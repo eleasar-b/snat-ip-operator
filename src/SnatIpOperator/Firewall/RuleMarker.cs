@@ -3,9 +3,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace SnatIpOperator.Firewall;
 
 /// <summary>
-/// Kennzeichnung einer Regel in ihrem Beschreibungsfeld:
+/// Marker written into a rule's description field:
 /// <c>k8s-snat:&lt;cluster&gt;:&lt;namespace&gt;:&lt;allocation-uid&gt;</c>.
-/// Nur Regeln mit dieser Markierung fasst der Operator an.
+/// The operator only touches rules carrying this marker.
 /// </summary>
 public sealed record RuleMarker(string Cluster, string Namespace, string AllocationUid)
 {

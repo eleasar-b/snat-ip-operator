@@ -1,22 +1,22 @@
 namespace SnatIpOperator.Firewall;
 
 /// <summary>
-/// Gewünschte SNAT-Regel: Traffic aus <see cref="SourceCidr"/> Richtung <see cref="Target"/>
-/// wird auf <see cref="TranslatedIp"/> übersetzt.
+/// Desired SNAT rule: traffic from <see cref="SourceCidr"/> towards <see cref="Target"/>
+/// is translated to <see cref="TranslatedIp"/>.
 /// </summary>
 public sealed record SnatRuleSpec(RuleMarker Marker, string SourceCidr, string Target, string TranslatedIp);
 
 /// <summary>
-/// Vom Operator verwaltete Regel, wie sie auf der Firewall existiert.
+/// A rule managed by the operator, as it exists on the firewall.
 /// </summary>
 public sealed record SnatRule(string Id, RuleMarker Marker, string SourceCidr, string Target, string TranslatedIp, bool Enabled);
 
 /// <summary>
-/// Abstraktion der Firewall. Implementierungen müssen thread-safe sein.
+/// Firewall abstraction. Implementations must be thread-safe.
 /// </summary>
 public interface ISnatProvider
 {
-    /// <summary>Alle Regeln, deren Beschreibung eine gültige <see cref="RuleMarker"/> trägt.</summary>
+    /// <summary>All rules whose description carries a valid <see cref="RuleMarker"/>.</summary>
     Task<IReadOnlyList<SnatRule>> ListManagedRulesAsync(CancellationToken cancellationToken);
 
     Task<SnatRule> CreateRuleAsync(SnatRuleSpec spec, CancellationToken cancellationToken);

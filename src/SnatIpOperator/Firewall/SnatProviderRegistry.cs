@@ -17,7 +17,7 @@ public interface ISnatProviderRegistry
 }
 
 /// <summary>
-/// Erzeugt die konfigurierten Provider einmalig und hält sie für die Laufzeit des Operators.
+/// Creates the configured providers once and keeps them for the lifetime of the operator.
 /// </summary>
 public sealed class SnatProviderRegistry(IOptions<SnatOperatorOptions> options, ILoggerFactory loggerFactory) : ISnatProviderRegistry, IDisposable
 {
@@ -41,9 +41,9 @@ public sealed class SnatProviderRegistry(IOptions<SnatOperatorOptions> options, 
         }
         catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException or UriFormatException)
         {
-            // Nicht cachen: Beim nächsten Versuch (z. B. nachdem das Secret gemountet ist) neu erzeugen.
+            // Do not cache failures: retry on the next attempt (e.g. once the secret is mounted).
             providers.TryRemove(name, out _);
-            logger.LogError(exception, "Provider '{Provider}' konnte nicht erzeugt werden", name);
+            logger.LogError(exception, "Provider '{Provider}' could not be created", name);
             return false;
         }
     }
@@ -54,7 +54,7 @@ public sealed class SnatProviderRegistry(IOptions<SnatOperatorOptions> options, 
         {
             "UNIFI" => new UniFiSnatProvider(name, config.UniFi, loggerFactory.CreateLogger<UniFiSnatProvider>()),
             "INMEMORY" => new InMemorySnatProvider(),
-            _ => throw new InvalidOperationException($"Unbekannter Provider-Typ '{config.Type}' für '{name}'."),
+            _ => throw new InvalidOperationException($"Unknown provider type '{config.Type}' for '{name}'."),
         };
     }
 

@@ -15,10 +15,10 @@ using SnatIpOperator.Firewall;
 namespace SnatIpOperator.Kubernetes;
 
 /// <summary>
-/// Kernlogik: IP vergeben, Regeln abgleichen, IP freigeben, Pool-Status pflegen.
+/// Core logic: allocate IPs, reconcile rules, release IPs, maintain pool status.
 ///
-/// Alle Schreibzugriffe auf Allocations und Pool-Status laufen unter einem prozessweiten Lock.
-/// Das reicht, weil per Leader Election genau eine Instanz arbeitet.
+/// All writes to allocations and pool status run under a process-wide lock.
+/// That is sufficient because leader election guarantees a single active instance.
 /// </summary>
 public sealed class SnatAllocationService(
     IKubernetesClient client,
@@ -34,8 +34,8 @@ public sealed class SnatAllocationService(
     private string ClusterName => options.Value.ClusterName;
 
     /// <summary>
-    /// Sorgt dafür, dass der Namespace eine SNAT-IP aus <paramref name="snatPoolName"/> hat
-    /// und die Firewall-Regeln stimmen. Gibt false zurück, wenn ein Retry nötig ist.
+    /// Ensures the namespace has a SNAT IP from <paramref name="snatPoolName"/>
+    /// and the firewall rules match. Returns false if a retry is required.
     /// </summary>
     public async Task<bool> EnsureAsync(V2Alpha1CiliumPodIpPool podPool, string snatPoolName, CancellationToken cancellationToken)
     {
@@ -47,7 +47,7 @@ public sealed class SnatAllocationService(
         var allocation = await client.GetAsync<V1Alpha1SnatIpAllocation>(namespaceName, cancellationToken: cancellationToken);
         if (allocation is not null && allocation.Spec.SnatIPPoolRef != snatPoolName)
         {
-            logger.LogInformation("{Namespace}: SNATIPPool wechselt von {Old} zu {New}", namespaceName, allocation.Spec.SnatIPPoolRef, snatPoolName);
+            logger.LogInformation("{Namespace}: SNATIPPool changes from {Old} to {New}", namespaceName, allocation.Spec.SnatIPPoolRef, snatPoolName);
             await ReleaseAsync(namespaceName, cancellationToken);
             allocation = null;
         }
@@ -55,10 +55,10 @@ public sealed class SnatAllocationService(
         var snatPool = await client.GetAsync<V1Alpha1SnatIpPool>(snatPoolName, cancellationToken: cancellationToken);
         if (snatPool is null)
         {
-            await events(podPool, Constants.Conditions.PoolNotFound, $"SNATIPPool '{snatPoolName}' existiert nicht.", EventType.Warning, cancellationToken);
+            await events(podPool, Constants.Conditions.PoolNotFound, $"SNATIPPool '{snatPoolName}' does not exist.", EventType.Warning, cancellationToken);
             if (allocation is not null)
             {
-                await SetAllocationConditionsAsync(allocation, false, Constants.Conditions.PoolNotFound, $"SNATIPPool '{snatPoolName}' existiert nicht.", cancellationToken);
+                await SetAllocationConditionsAsync(allocation, false, Constants.Conditions.PoolNotFound, $"SNATIPPool '{snatPoolName}' does not exist.", cancellationToken);
             }
 
             return false;
@@ -72,14 +72,14 @@ public sealed class SnatAllocationService(
 
         if (!providers.TryGet(snatPool.Spec.ProviderRef, out var provider))
         {
-            await SetAllocationConditionsAsync(allocation, false, Constants.Conditions.FirewallError, $"Provider '{snatPool.Spec.ProviderRef}' ist nicht konfiguriert oder nicht startbar (siehe Operator-Log).", cancellationToken);
+            await SetAllocationConditionsAsync(allocation, false, Constants.Conditions.FirewallError, $"Provider '{snatPool.Spec.ProviderRef}' is not configured or failed to start (see operator log).", cancellationToken);
             return false;
         }
 
         var sources = podPool.Spec.Ipv4?.Cidrs ?? [];
         if (sources.Count == 0)
         {
-            await SetAllocationConditionsAsync(allocation, false, "NoIpv4Cidrs", "Der CiliumPodIPPool hat keine IPv4-CIDRs.", cancellationToken);
+            await SetAllocationConditionsAsync(allocation, false, "NoIpv4Cidrs", "The CiliumPodIPPool has no IPv4 CIDRs.", cancellationToken);
             return false;
         }
 
@@ -95,7 +95,7 @@ public sealed class SnatAllocationService(
             if (result.Created + result.Updated + result.Deleted > 0)
             {
                 logger.LogInformation(
-                    "{Namespace}: Regeln abgeglichen ({Created} neu, {Updated} geändert, {Deleted} gelöscht)",
+                    "{Namespace}: rules reconciled ({Created} created, {Updated} updated, {Deleted} deleted)",
                     namespaceName,
                     result.Created,
                     result.Updated,
@@ -113,19 +113,19 @@ public sealed class SnatAllocationService(
             allocation.Status.Rules = newRules;
             statusChanged |= allocation.Status.Conditions.Remove(Constants.Conditions.FirewallError);
             statusChanged |= allocation.Status.Conditions.Remove(Constants.Conditions.PoolNotFound);
-            await SetAllocationConditionsAsync(allocation, true, "RuleApplied", $"{result.Rules.Count} Regel(n) aktiv.", cancellationToken, forceWrite: statusChanged);
+            await SetAllocationConditionsAsync(allocation, true, "RuleApplied", $"{result.Rules.Count} rule(s) active.", cancellationToken, forceWrite: statusChanged);
             return true;
         }
         catch (Exception exception) when (exception is SnatProviderException or HttpRequestException or TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            logger.LogWarning(exception, "{Namespace}: Firewall-Abgleich fehlgeschlagen", namespaceName);
+            logger.LogWarning(exception, "{Namespace}: firewall reconciliation failed", namespaceName);
             await SetAllocationConditionsAsync(allocation, false, Constants.Conditions.FirewallError, exception.Message, cancellationToken);
             return false;
         }
     }
 
     /// <summary>
-    /// Löscht die Regeln, legt die IP in Quarantäne und entfernt die Allocation.
+    /// Deletes the rules, quarantines the IP and removes the allocation.
     /// </summary>
     public async Task ReleaseAsync(string namespaceName, CancellationToken cancellationToken)
     {
@@ -139,12 +139,12 @@ public sealed class SnatAllocationService(
         if (snatPool is not null && providers.TryGet(snatPool.Spec.ProviderRef, out var provider))
         {
             var deleted = await SnatRuleSynchronizer.DeleteAllocationRulesAsync(provider, MarkerFor(allocation), cancellationToken);
-            logger.LogInformation("{Namespace}: {Count} Regel(n) gelöscht", namespaceName, deleted);
+            logger.LogInformation("{Namespace}: deleted {Count} rule(s)", namespaceName, deleted);
         }
         else
         {
             logger.LogWarning(
-                "{Namespace}: SNATIPPool oder Provider fehlt, Regeln werden beim nächsten Orphan-Abgleich entfernt",
+                "{Namespace}: SNATIPPool or provider missing, rules will be removed by the next orphan cleanup",
                 namespaceName);
         }
 
@@ -173,7 +173,7 @@ public sealed class SnatAllocationService(
             AllocationLock.Release();
         }
 
-        // Dauerhafte Historie für Log-Auswertung (z. B. Splunk)
+        // Durable history for log analysis (e.g. Splunk)
         logger.LogInformation(
             "snat-release namespace={Namespace} ip={Ip} pool={Pool} uid={Uid}",
             namespaceName,
@@ -183,7 +183,7 @@ public sealed class SnatAllocationService(
     }
 
     /// <summary>
-    /// Pool-Status aktualisieren, abgelaufene Quarantäne entfernen und verwaiste Regeln löschen.
+    /// Updates the pool status, drops expired quarantine entries and deletes orphaned rules.
     /// </summary>
     public async Task ResyncPoolAsync(V1Alpha1SnatIpPool pool, CancellationToken cancellationToken)
     {
@@ -218,12 +218,12 @@ public sealed class SnatAllocationService(
             var deleted = await SnatRuleSynchronizer.DeleteOrphansAsync(provider, ClusterName, liveUids, cancellationToken);
             if (deleted > 0)
             {
-                logger.LogInformation("{Provider}: {Count} verwaiste Regel(n) gelöscht", pool.Spec.ProviderRef, deleted);
+                logger.LogInformation("{Provider}: deleted {Count} orphaned rule(s)", pool.Spec.ProviderRef, deleted);
             }
         }
         catch (Exception exception) when (exception is SnatProviderException or HttpRequestException)
         {
-            logger.LogWarning(exception, "{Provider}: Orphan-Abgleich fehlgeschlagen", pool.Spec.ProviderRef);
+            logger.LogWarning(exception, "{Provider}: orphan cleanup failed", pool.Spec.ProviderRef);
         }
     }
 
@@ -258,12 +258,12 @@ public sealed class SnatAllocationService(
             var next = IpAllocator.NextFree(cidrs, reserved, blocked);
             if (next is null)
             {
-                await events(podPool, Constants.Conditions.PoolExhausted, $"SNATIPPool '{fresh.Name()}' hat keine freie IP.", EventType.Warning, cancellationToken);
+                await events(podPool, Constants.Conditions.PoolExhausted, $"SNATIPPool '{fresh.Name()}' has no free IP.", EventType.Warning, cancellationToken);
                 await RefreshPoolStatusLockedAsync(fresh, forceWrite: false, cancellationToken);
                 return null;
             }
 
-            // blockOwnerDeletion=false: sonst bräuchte der Operator update-Rechte auf ciliumpodippools/finalizers.
+            // blockOwnerDeletion=false: otherwise the operator would need update rights on ciliumpodippools/finalizers.
             var owner = podPool.MakeControllerReference();
             owner.BlockOwnerDeletion = false;
 
@@ -323,7 +323,7 @@ public sealed class SnatAllocationService(
                 Constants.Conditions.PoolExhausted,
                 free <= 0,
                 free <= 0 ? "NoFreeIp" : "FreeIpAvailable",
-                $"{Math.Max(free, 0)} von {capacity} IPs frei.",
+                $"{Math.Max(free, 0)} of {capacity} IPs free.",
                 time);
         }
         else
@@ -390,7 +390,7 @@ public sealed class SnatAllocationService(
         {
             if (!Ipv4Address.TryParse(text, out var address))
             {
-                error = $"Reservierte Adresse '{text}' ist ungültig.";
+                error = $"Reserved address '{text}' is invalid.";
                 return false;
             }
 

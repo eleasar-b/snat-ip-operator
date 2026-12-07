@@ -1,5 +1,5 @@
-# Nur das Portal (und Cluster-Admins) dürfen die SNAT-Annotation setzen, ändern oder entfernen.
-# Den Service Account des Portals in der Liste unten anpassen.
+# Only the portal (and cluster admins) may set, change or remove the SNAT annotation.
+# Adjust the portal service account in the list below.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -35,7 +35,7 @@ spec:
         variables.newValue == variables.oldValue ||
         request.userInfo.username in variables.allowedUsers ||
         'system:masters' in request.userInfo.groups
-      message: Die Annotation ipam.ebyte.ch/snat-ip-pool darf nur das Self-Service-Portal setzen
+      message: Only the self-service portal may set the annotation ipam.ebyte.ch/snat-ip-pool
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

@@ -1,5 +1,5 @@
-# Was das Portal pro Bestellung anlegt: zuerst den Pool, dann den Namespace.
-# apiVersion von CiliumPodIPPool je nach Cilium-Version prüfen:
+# What the portal creates per order: the pool first, then the namespace.
+# Check the CiliumPodIPPool apiVersion for your Cilium version:
 #   kubectl get crd ciliumpodippools.cilium.io -o jsonpath='{.spec.versions[*].name}'
 apiVersion: cilium.io/v2alpha1
 kind: CiliumPodIPPool

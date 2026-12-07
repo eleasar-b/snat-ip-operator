@@ -6,7 +6,7 @@ metadata:
   labels:
     app.kubernetes.io/name: snat-ip-operator
 spec:
-  # Leader Election: mehrere Replikas sind möglich, es arbeitet immer nur eines
+  # Leader election: multiple replicas are possible, only one is active at a time
   replicas: 1
   revisionHistoryLimit: 3
   selector:

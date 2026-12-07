@@ -6,7 +6,7 @@ using KubeOps.Abstractions.Entities.Attributes;
 namespace SnatIpOperator.Entities;
 
 /// <summary>
-/// Eine vergebene SNAT-IP. Name = Namespace = Name des CiliumPodIPPool.
+/// An allocated SNAT IP. Name = namespace = name of the CiliumPodIPPool.
 /// </summary>
 [KubernetesEntity(Group = Constants.Group, ApiVersion = "v1alpha1", Kind = "SNATIPAllocation", PluralName = "snatipallocations")]
 [EntityScope(EntityScope.Cluster)]
@@ -19,18 +19,18 @@ public sealed class V1Alpha1SnatIpAllocation : CustomKubernetesEntity<V1Alpha1Sn
     public sealed class EntitySpec
     {
         [Required]
-        [Description("Name des SNATIPPool, aus dem die IP stammt.")]
-        [ValidationRule("self == oldSelf", message: "snatIPPoolRef ist unveränderlich")]
+        [Description("Name of the SNATIPPool the IP was taken from.")]
+        [ValidationRule("self == oldSelf", message: "snatIPPoolRef is immutable")]
         public string SnatIPPoolRef { get; set; } = string.Empty;
 
         [Required]
-        [Description("Name des CiliumPodIPPool (= Namespace).")]
-        [ValidationRule("self == oldSelf", message: "podIPPoolRef ist unveränderlich")]
+        [Description("Name of the CiliumPodIPPool (= namespace).")]
+        [ValidationRule("self == oldSelf", message: "podIPPoolRef is immutable")]
         public string PodIPPoolRef { get; set; } = string.Empty;
 
         [Required]
-        [Description("Vergebene SNAT-IP.")]
-        [ValidationRule("self == oldSelf", message: "ip ist unveränderlich")]
+        [Description("Allocated SNAT IP.")]
+        [ValidationRule("self == oldSelf", message: "ip is immutable")]
         public string Ip { get; set; } = string.Empty;
     }
 

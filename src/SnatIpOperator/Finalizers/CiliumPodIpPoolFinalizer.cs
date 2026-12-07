@@ -9,8 +9,8 @@ using SnatIpOperator.Kubernetes;
 namespace SnatIpOperator.Finalizers;
 
 /// <summary>
-/// Läuft, wenn ein CiliumPodIPPool mit unserem Finalizer gelöscht wird.
-/// Den Finalizer entfernen wir selbst per JSON-Patch (AutoDetach ist aus).
+/// Runs when a CiliumPodIPPool carrying our finalizer is deleted.
+/// The finalizer is removed by us via JSON patch (auto-detach is disabled).
 /// </summary>
 public sealed class CiliumPodIpPoolFinalizer(
     SnatAllocationService allocations,

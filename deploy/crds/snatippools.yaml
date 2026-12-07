@@ -35,29 +35,29 @@ spec:
           spec:
             properties:
               cidrs:
-                description: IPv4-CIDRs, aus denen SNAT-IPs vergeben werden.
+                description: IPv4 CIDRs from which SNAT IPs are allocated.
                 items:
                   type: string
                 minItems: 1
                 type: array
               providerRef:
-                description: Name des Firewall-Providers aus der Operator-Konfiguration.
+                description: Name of the firewall provider in the operator configuration.
                 type: string
               quarantine:
-                description: Quarantäne freigegebener IPs.
+                description: Quarantine of released IPs.
                 properties:
                   duration:
-                    description: Dauer als Go-Duration, z. B. 720h. Default 720h (30 Tage).
+                    description: Duration in Go format, e.g. 720h. Defaults to 720h (30 days).
                     pattern: ^([0-9]+(\.[0-9]+)?(h|m|s))+$
                     type: string
                 type: object
               reserved:
-                description: Einzelne IPs innerhalb der CIDRs, die nie vergeben werden.
+                description: Individual IPs within the CIDRs that are never allocated.
                 items:
                   type: string
                 type: array
               targets:
-                description: 'Provider-spezifische Ziele der SNAT-Regel. Bei UniFi: Namen der ausgehenden Netzwerke.'
+                description: 'Provider-specific targets of the SNAT rules. For UniFi: names of the outbound networks.'
                 items:
                   type: string
                 minItems: 1

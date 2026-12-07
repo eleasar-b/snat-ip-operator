@@ -13,8 +13,8 @@ using SnatIpOperator.Kubernetes;
 namespace SnatIpOperator.Controllers;
 
 /// <summary>
-/// Reagiert auf CiliumPodIPPools mit der Annotation <c>ipam.ebyte.ch/snat-ip-pool</c>.
-/// Pools ohne Annotation und ohne Finalizer werden ignoriert.
+/// Reconciles CiliumPodIPPools carrying the <c>ipam.ebyte.ch/snat-ip-pool</c> annotation.
+/// Pools without the annotation and without our finalizer are ignored.
 /// </summary>
 [EntityRbac(typeof(V2Alpha1CiliumPodIpPool), Verbs = RbacVerb.Get | RbacVerb.List | RbacVerb.Watch | RbacVerb.Patch)]
 [EntityRbac(typeof(V1Alpha1SnatIpAllocation), Verbs = RbacVerb.All)]
@@ -40,7 +40,7 @@ public sealed class CiliumPodIpPoolController(
             return ReconciliationResult<V2Alpha1CiliumPodIpPool>.Success(entity, ok ? options.Value.ResyncInterval : RetryDelay);
         }
 
-        // Annotation entfernt: Allocation freigeben und Finalizer lösen
+        // Annotation removed: release the allocation and drop the finalizer
         if (entity.Metadata.Finalizers?.Contains(Constants.Finalizer) == true)
         {
             await allocations.ReleaseAsync(entity.Name(), cancellationToken);
@@ -52,7 +52,7 @@ public sealed class CiliumPodIpPoolController(
 
     public Task<ReconciliationResult<V2Alpha1CiliumPodIpPool>> DeletedAsync(V2Alpha1CiliumPodIpPool entity, CancellationToken cancellationToken)
     {
-        // Aufräumen passiert im Finalizer, solange das Objekt noch existiert.
+        // Cleanup happens in the finalizer while the object still exists.
         return Task.FromResult(ReconciliationResult<V2Alpha1CiliumPodIpPool>.Success(entity));
     }
 }

@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace SnatIpOperator.Allocation;
 
 /// <summary>
-/// Parst eine Teilmenge des Go-Duration-Formats (h, m, s), z. B. "720h" oder "1h30m".
+/// Parses a subset of the Go duration format (h, m, s), e.g. "720h" or "1h30m".
 /// </summary>
 public static partial class GoDuration
 {
@@ -15,7 +15,7 @@ public static partial class GoDuration
         var matches = Part().Matches(text);
         if (matches.Count == 0 || string.Concat(matches.Select(m => m.Value)) != text)
         {
-            throw new FormatException($"'{text}' ist keine gültige Dauer (erlaubt: h, m, s).");
+            throw new FormatException($"'{text}' is not a valid duration (allowed units: h, m, s).");
         }
 
         var total = TimeSpan.Zero;

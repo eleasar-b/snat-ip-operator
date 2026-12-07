@@ -12,14 +12,14 @@ using SnatIpOperator.Configuration;
 namespace SnatIpOperator.Firewall.UniFi;
 
 /// <summary>
-/// SNAT-Regeln über die private v2-API der UniFi-Konsole (<c>/proxy/network/v2/api/site/{site}/nat</c>).
-/// Die offizielle Integration API kennt keine NAT-Regeln.
+/// SNAT rules via the private v2 API of the UniFi console (<c>/proxy/network/v2/api/site/{site}/nat</c>).
+/// The official Integration API does not support NAT rules.
 ///
-/// Eigenheiten der API:
-/// - Es gibt kein GET pro ID; Lesen geht nur über die Liste.
-/// - PUT ersetzt das ganze Dokument, darum wird immer das aktuelle Dokument verändert und zurückgeschickt.
-/// - rule_index muss eindeutig sein.
-/// - SNAT braucht out_interface (Netzwerk-_id) und ip_address.
+/// API quirks:
+/// - There is no GET by ID; reads always go through the list.
+/// - PUT replaces the whole document, so the current document is always modified and sent back.
+/// - rule_index must be unique.
+/// - SNAT requires out_interface (network _id) and ip_address.
 /// </summary>
 public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
 {
@@ -121,16 +121,16 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
             };
 
             using var response = await http.PostAsJsonAsync(NatPath, payload, cancellationToken);
-            await EnsureSuccessAsync(response, "anlegen", cancellationToken);
+            await EnsureSuccessAsync(response, "create NAT rule", cancellationToken);
 
-            // Die Antwort ist je nach Version ein Objekt, ein Array oder {data: [...]}; darum neu lesen.
+            // Depending on the version the response is an object, an array or {data: [...]}; read the list again.
             var created = (await ListNatDocumentsAsync(cancellationToken))
                 .Where(d => d["description"].AsString() == spec.Marker.ToString())
                 .Select(d => TryMapRule(d, out var rule) ? rule : null)
                 .FirstOrDefault(r => r is not null && r.SourceCidr == spec.SourceCidr && r.Target == spec.Target);
 
-            logger.LogInformation("{Provider}: SNAT-Regel {Source} -> {Target} als {Ip} angelegt", name, spec.SourceCidr, spec.Target, spec.TranslatedIp);
-            return created ?? throw new SnatProviderException("Regel wurde angelegt, ist aber in der Liste nicht auffindbar.");
+            logger.LogInformation("{Provider}: created SNAT rule {Source} -> {Target} as {Ip}", name, spec.SourceCidr, spec.Target, spec.TranslatedIp);
+            return created ?? throw new SnatProviderException("Rule was created but cannot be found in the list.");
         }
         finally
         {
@@ -146,7 +146,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
         try
         {
             var document = (await ListNatDocumentsAsync(cancellationToken)).FirstOrDefault(d => d["_id"].AsString() == id)
-                ?? throw new SnatProviderException($"Regel {id} existiert nicht.");
+                ?? throw new SnatProviderException($"Rule {id} does not exist.");
 
             document["description"] = spec.Marker.ToString();
             document["enabled"] = true;
@@ -158,9 +158,9 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
             document["source_filter"] = source;
 
             using var response = await http.PutAsJsonAsync($"{NatPath}/{Uri.EscapeDataString(id)}", document, cancellationToken);
-            await EnsureSuccessAsync(response, "ändern", cancellationToken);
+            await EnsureSuccessAsync(response, "update NAT rule", cancellationToken);
 
-            logger.LogInformation("{Provider}: SNAT-Regel {Id} aktualisiert", name, id);
+            logger.LogInformation("{Provider}: updated SNAT rule {Id}", name, id);
             return new SnatRule(id, spec.Marker, spec.SourceCidr, spec.Target, spec.TranslatedIp, true);
         }
         finally
@@ -180,8 +180,8 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
                 return;
             }
 
-            await EnsureSuccessAsync(response, "löschen", cancellationToken);
-            logger.LogInformation("{Provider}: SNAT-Regel {Id} gelöscht", name, id);
+            await EnsureSuccessAsync(response, "delete NAT rule", cancellationToken);
+            logger.LogInformation("{Provider}: deleted SNAT rule {Id}", name, id);
         }
         finally
         {
@@ -218,7 +218,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
     private async Task<List<JsonObject>> ListNatDocumentsAsync(CancellationToken cancellationToken)
     {
         using var response = await http.GetAsync(NatPath, cancellationToken);
-        await EnsureSuccessAsync(response, "lesen", cancellationToken);
+        await EnsureSuccessAsync(response, "read NAT rules", cancellationToken);
         var node = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken);
         return UnwrapList(node);
     }
@@ -234,7 +234,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
         await EnsureNetworksAsync(refresh: true, cancellationToken);
         return networkIdsByName.TryGetValue(networkName, out id)
             ? id
-            : throw new SnatProviderException($"Netzwerk '{networkName}' existiert auf der UniFi-Konsole nicht.");
+            : throw new SnatProviderException($"Network '{networkName}' does not exist on the UniFi console.");
     }
 
     private async Task EnsureNetworksAsync(bool refresh, CancellationToken cancellationToken)
@@ -245,7 +245,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
         }
 
         using var response = await http.GetAsync(NetworkPath, cancellationToken);
-        await EnsureSuccessAsync(response, "Netzwerke lesen", cancellationToken);
+        await EnsureSuccessAsync(response, "read networks", cancellationToken);
         var node = await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken);
 
         var byName = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -291,14 +291,14 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
             body = body[..500];
         }
 
-        throw new SnatProviderException($"{name}: NAT-Regel {action} fehlgeschlagen: HTTP {(int)response.StatusCode} {body}");
+        throw new SnatProviderException($"{name}: failed to {action}: HTTP {(int)response.StatusCode} {body}");
     }
 
     private static string ReadApiKey(UniFiOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.ApiKeyFile) || !File.Exists(options.ApiKeyFile))
         {
-            throw new InvalidOperationException($"API-Key-Datei '{options.ApiKeyFile}' fehlt.");
+            throw new InvalidOperationException($"API key file '{options.ApiKeyFile}' is missing.");
         }
 
         return File.ReadAllText(options.ApiKeyFile).Trim();
@@ -309,7 +309,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
         var handler = new SocketsHttpHandler();
         if (options.InsecureSkipTlsVerify)
         {
-            // Bewusst nur per Konfiguration aktivierbar, für den ersten Test gegen ein selbstsigniertes Zertifikat.
+            // Opt-in only, for first tests against a self-signed certificate.
 #pragma warning disable CA5359
             handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
 #pragma warning restore CA5359
@@ -334,7 +334,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
                 return true;
             }
 
-            // Nur Kettenfehler tolerieren; Namensfehler bleiben Fehler.
+            // Only tolerate chain errors; name mismatches stay errors.
             if ((errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
             {
                 return false;

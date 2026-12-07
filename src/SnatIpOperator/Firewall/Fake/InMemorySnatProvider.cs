@@ -4,8 +4,8 @@ using System.Globalization;
 namespace SnatIpOperator.Firewall.Fake;
 
 /// <summary>
-/// Provider ohne Firewall, für Tests und für einen Trockenlauf im Cluster.
-/// Regeln leben nur im Speicher und gehen beim Neustart verloren.
+/// Provider without a firewall, for tests and dry runs in a cluster.
+/// Rules only live in memory and are lost on restart.
 /// </summary>
 public sealed class InMemorySnatProvider : ISnatProvider
 {
@@ -36,7 +36,7 @@ public sealed class InMemorySnatProvider : ISnatProvider
 
         if (!rules.ContainsKey(id))
         {
-            throw new SnatProviderException($"Regel {id} existiert nicht.");
+            throw new SnatProviderException($"Rule {id} does not exist.");
         }
 
         var rule = new SnatRule(id, spec.Marker, spec.SourceCidr, spec.Target, spec.TranslatedIp, true);
@@ -50,7 +50,7 @@ public sealed class InMemorySnatProvider : ISnatProvider
         return Task.CompletedTask;
     }
 
-    /// <summary>Simuliert eine Regel, die jemand von Hand auf der Firewall angelegt hat.</summary>
+    /// <summary>Simulates a rule that already exists on the firewall.</summary>
     internal void Seed(SnatRule rule)
     {
         rules[rule.Id] = rule;

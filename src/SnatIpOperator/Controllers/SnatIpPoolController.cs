@@ -10,7 +10,7 @@ using SnatIpOperator.Kubernetes;
 namespace SnatIpOperator.Controllers;
 
 /// <summary>
-/// Pflegt Kapazität, Quarantäne und Conditions eines SNATIPPool und räumt periodisch verwaiste Regeln ab.
+/// Maintains capacity, quarantine and conditions of a SNATIPPool and periodically removes orphaned rules.
 /// </summary>
 public sealed class SnatIpPoolController(
     SnatAllocationService allocations,

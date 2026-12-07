@@ -6,7 +6,7 @@ using System.Net.Sockets;
 namespace SnatIpOperator.Allocation;
 
 /// <summary>
-/// IPv4-Adresse als vorzeichenlose 32-Bit-Zahl, damit sich Bereiche einfach durchlaufen lassen.
+/// IPv4 address as an unsigned 32-bit integer, so ranges can be iterated easily.
 /// </summary>
 public readonly record struct Ipv4Address(uint Value) : IComparable<Ipv4Address>
 {
@@ -14,7 +14,7 @@ public readonly record struct Ipv4Address(uint Value) : IComparable<Ipv4Address>
     {
         if (!TryParse(text, out var address))
         {
-            throw new FormatException($"'{text}' ist keine gültige IPv4-Adresse.");
+            throw new FormatException($"'{text}' is not a valid IPv4 address.");
         }
 
         return address;
@@ -70,7 +70,7 @@ public readonly record struct Ipv4Address(uint Value) : IComparable<Ipv4Address>
 }
 
 /// <summary>
-/// IPv4-CIDR. Die Host-Bits der Netzadresse müssen 0 sein.
+/// IPv4 CIDR. The host bits of the network address must be zero.
 /// </summary>
 public readonly record struct Ipv4Cidr(Ipv4Address Network, int PrefixLength)
 {
@@ -102,14 +102,14 @@ public readonly record struct Ipv4Cidr(Ipv4Address Network, int PrefixLength)
             || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var prefix)
             || prefix is < 0 or > 32)
         {
-            error = $"'{text}' ist kein gültiges IPv4-CIDR.";
+            error = $"'{text}' is not a valid IPv4 CIDR.";
             return false;
         }
 
         var candidate = new Ipv4Cidr(network, prefix);
         if ((network.Value & candidate.HostMask) != 0)
         {
-            error = $"'{text}' hat gesetzte Host-Bits.";
+            error = $"'{text}' has host bits set.";
             return false;
         }
 

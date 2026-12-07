@@ -8,8 +8,8 @@ RUN dotnet restore src/SnatIpOperator/SnatIpOperator.csproj
 COPY src/ src/
 RUN dotnet publish src/SnatIpOperator/SnatIpOperator.csproj -c Release --no-restore -o /out
 
-# Chiseled: kein Shell, kein Paketmanager, läuft als non-root (UID 1654)
-FROM mcr.microsoft.com/dotnet/runtime:11.0-noble-chiseled AS final
+# Chiseled: no shell, no package manager, runs as non-root (UID 1654)
+FROM mcr.microsoft.com/dotnet/runtime:11.0-resolute-chiseled AS final
 WORKDIR /app
 COPY --from=build /out/ ./
 ENTRYPOINT ["dotnet", "SnatIpOperator.dll"]

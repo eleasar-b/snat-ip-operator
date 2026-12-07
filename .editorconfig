@@ -12,7 +12,7 @@ indent_size = 4
 indent_size = 2
 
 [*.cs]
-# Allman: jede geschweifte Klammer auf eigener Zeile
+# Allman: every brace on its own line
 csharp_new_line_before_open_brace = all
 csharp_new_line_before_else = true
 csharp_new_line_before_catch = true
@@ -21,22 +21,22 @@ csharp_prefer_braces = true:warning
 csharp_style_namespace_declarations = file_scoped:warning
 dotnet_sort_system_directives_first = true
 
-# Library code: ConfigureAwait ist in einem Hosted Operator nicht nötig
+# ConfigureAwait is not needed in a hosted operator
 dotnet_diagnostic.CA2007.severity = none
-# Logging-Templates sind bewusst einfach gehalten
+# Logging templates are intentionally simple
 dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
-# Entities werden vom Serializer instanziert
+# Entities are instantiated by the serializer
 dotnet_diagnostic.CA1812.severity = none
-# Kubernetes-Modelle brauchen settable Collections
+# Kubernetes models need settable collections
 dotnet_diagnostic.CA2227.severity = none
 dotnet_diagnostic.CA1002.severity = none
-# Nested Types für Spec/Status sind KubeOps-Konvention
+# Nested spec/status types are a KubeOps convention
 dotnet_diagnostic.CA1034.severity = none
-# Uri-Properties in Options als string, damit Binding einfach bleibt
+# URI properties in options are strings to keep binding simple
 dotnet_diagnostic.CA1056.severity = none
 dotnet_diagnostic.CA1054.severity = none
-# Unterstrich in Testnamen
+# Underscores in test names
 dotnet_diagnostic.CA1707.severity = none
-# Feldnamen der UniFi-API (snake_case) und Akronyme wie SNAT
+# UniFi API field names (snake_case) and acronyms such as SNAT
 dotnet_diagnostic.CA1308.severity = none

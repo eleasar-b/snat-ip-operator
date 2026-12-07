@@ -130,7 +130,7 @@ public class PoolValidationTests
 
     [Theory]
     [InlineData("10.64.0.1/24", "10.64.0.1", "720h")]
-    [InlineData("10.64.0.0/24", "kaputt", "720h")]
+    [InlineData("10.64.0.0/24", "broken", "720h")]
     [InlineData("10.64.0.0/24", "10.64.0.1", "30d")]
     public void Rejects_invalid_pool(string cidr, string reserved, string quarantine)
     {

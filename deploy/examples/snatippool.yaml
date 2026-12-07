@@ -1,5 +1,5 @@
-# Beispiel-Pool. CIDR, Targets und providerRef an die Umgebung anpassen.
-# providerRef: dry-run legt keine echten Regeln an (InMemory-Provider).
+# Example pool. Adjust CIDR, targets and providerRef to your environment.
+# providerRef: dry-run creates no real rules (InMemory provider).
 apiVersion: ipam.ebyte.ch/v1alpha1
 kind: SNATIPPool
 metadata:

@@ -15,7 +15,7 @@ using SnatIpOperator.Kubernetes;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-// Konfiguration aus der ConfigMap (deploy/operator/configmap.yaml), gemountet nach config/appsettings.json
+// Configuration from the ConfigMap (deploy/operator/configmap.yaml), mounted as config/appsettings.json
 builder.Configuration.AddJsonFile(
     Path.Combine(AppContext.BaseDirectory, "config", "appsettings.json"),
     optional: true,
@@ -37,9 +37,9 @@ builder.Services
         .WithName("snat-ip-operator")
         .WithFieldManager("snat-ip-operator")
         .WithLeaderElection(LeaderElectionType.Single)
-        // Annotationen ändern metadata.generation nicht; ohne ByResourceVersion würde der Operator sie verpassen.
+        // Annotation changes do not bump metadata.generation; without ByResourceVersion the operator would miss them.
         .WithReconcileStrategy(ReconcileStrategy.ByResourceVersion)
-        // Finalizer nur auf annotierte Pools, und nur per JSON-Patch (siehe FinalizerPatcher).
+        // Finalizer only on annotated pools, and only via JSON patch (see FinalizerPatcher).
         .WithAutoAttachFinalizers(false)
         .WithAutoDetachFinalizers(false))
     .AddController<CiliumPodIpPoolController, V2Alpha1CiliumPodIpPool>()

@@ -1,4 +1,4 @@
-# Ein Namespace darf nur den CiliumPodIPPool mit seinem eigenen Namen verwenden (1:1).
+# A namespace may only use the CiliumPodIPPool with its own name (1:1).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -21,7 +21,7 @@ spec:
         !has(object.metadata.annotations) ||
         !('ipam.cilium.io/ip-pool' in object.metadata.annotations) ||
         object.metadata.annotations['ipam.cilium.io/ip-pool'] == object.metadata.name
-      message: ipam.cilium.io/ip-pool muss dem Namespace-Namen entsprechen
+      message: ipam.cilium.io/ip-pool must match the namespace name
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

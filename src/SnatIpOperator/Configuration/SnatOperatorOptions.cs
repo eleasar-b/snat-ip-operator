@@ -6,21 +6,21 @@ public sealed class SnatOperatorOptions
 {
     public const string Section = "SnatOperator";
 
-    /// <summary>Kennung des Clusters in der Regelbeschreibung. Muss pro Firewall eindeutig sein.</summary>
+    /// <summary>Cluster identifier written into the rule description. Must be unique per firewall.</summary>
     [Required]
     [RegularExpression("^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$")]
     public string ClusterName { get; set; } = string.Empty;
 
-    /// <summary>Intervall für Drift-Korrektur, Orphan-Bereinigung und Ablauf der Quarantäne.</summary>
+    /// <summary>Interval for drift correction, orphan cleanup and quarantine expiry.</summary>
     public TimeSpan ResyncInterval { get; set; } = TimeSpan.FromMinutes(5);
 
-    /// <summary>Firewall-Provider, referenziert über <c>SNATIPPool.spec.providerRef</c>.</summary>
+    /// <summary>Firewall providers, referenced by <c>SNATIPPool.spec.providerRef</c>.</summary>
     public Dictionary<string, ProviderOptions> Providers { get; set; } = [];
 }
 
 public sealed class ProviderOptions
 {
-    /// <summary>UniFi oder InMemory.</summary>
+    /// <summary>UniFi or InMemory.</summary>
     [Required]
     public string Type { get; set; } = string.Empty;
 
@@ -29,18 +29,18 @@ public sealed class ProviderOptions
 
 public sealed class UniFiOptions
 {
-    /// <summary>Basis-URL der UniFi-Konsole, z. B. https://10.60.0.1</summary>
+    /// <summary>Base URL of the UniFi console, e.g. https://10.60.0.1</summary>
     public string BaseUrl { get; set; } = string.Empty;
 
     public string Site { get; set; } = "default";
 
-    /// <summary>Pfad zu einer Datei mit dem API-Key (Secret-Mount).</summary>
+    /// <summary>Path to a file containing the API key (secret mount).</summary>
     public string ApiKeyFile { get; set; } = string.Empty;
 
-    /// <summary>Optional: CA, gegen die das Zertifikat der Konsole geprüft wird (PEM).</summary>
+    /// <summary>Optional: CA used to validate the console certificate (PEM).</summary>
     public string? CaCertificatePath { get; set; }
 
-    /// <summary>Nur für Tests. Schaltet die Zertifikatsprüfung ab.</summary>
+    /// <summary>Testing only. Disables certificate validation.</summary>
     public bool InsecureSkipTlsVerify { get; set; }
 
     public TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);

@@ -35,22 +35,22 @@ spec:
           spec:
             properties:
               ip:
-                description: Vergebene SNAT-IP.
+                description: Allocated SNAT IP.
                 type: string
                 x-kubernetes-validations:
-                - message: ip ist unveränderlich
+                - message: ip is immutable
                   rule: self == oldSelf
               podIPPoolRef:
-                description: Name des CiliumPodIPPool (= Namespace).
+                description: Name of the CiliumPodIPPool (= namespace).
                 type: string
                 x-kubernetes-validations:
-                - message: podIPPoolRef ist unveränderlich
+                - message: podIPPoolRef is immutable
                   rule: self == oldSelf
               snatIPPoolRef:
-                description: Name des SNATIPPool, aus dem die IP stammt.
+                description: Name of the SNATIPPool the IP was taken from.
                 type: string
                 x-kubernetes-validations:
-                - message: snatIPPoolRef ist unveränderlich
+                - message: snatIPPoolRef is immutable
                   rule: self == oldSelf
             required:
             - ip

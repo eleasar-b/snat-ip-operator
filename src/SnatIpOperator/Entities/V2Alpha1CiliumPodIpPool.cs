@@ -6,9 +6,8 @@ using KubeOps.Abstractions.Entities.Attributes;
 namespace SnatIpOperator.Entities;
 
 /// <summary>
-/// Read-only-Abbild von Ciliums CiliumPodIPPool. Der Operator schreibt diese Ressource nie als Ganzes,
-/// sondern nur per JSON-Patch auf metadata.finalizers. So gehen Felder, die hier nicht modelliert sind,
-/// nicht verloren.
+/// Read-only view of Cilium's CiliumPodIPPool. The operator never writes this resource as a whole,
+/// only via JSON patch on metadata.finalizers, so fields not modelled here are never lost.
 /// </summary>
 [Ignore]
 [KubernetesEntity(Group = "cilium.io", ApiVersion = "v2alpha1", Kind = "CiliumPodIPPool", PluralName = "ciliumpodippools")]

@@ -1,13 +1,13 @@
 namespace SnatIpOperator.Allocation;
 
 /// <summary>
-/// Reine Vergabelogik ohne Kubernetes-Abhängigkeit.
+/// Pure allocation logic without Kubernetes dependencies.
 /// </summary>
 public static class IpAllocator
 {
     /// <summary>
-    /// Alle vergebbaren Adressen der CIDRs in aufsteigender Reihenfolge, ohne reservierte Adressen.
-    /// Bei Präfixen kürzer als /31 werden Netz- und Broadcast-Adresse übersprungen.
+    /// All assignable addresses of the CIDRs in ascending order, excluding reserved addresses.
+    /// For prefixes shorter than /31 the network and broadcast addresses are skipped.
     /// </summary>
     public static IEnumerable<Ipv4Address> Candidates(IEnumerable<Ipv4Cidr> cidrs, IReadOnlySet<Ipv4Address> reserved)
     {
@@ -42,7 +42,7 @@ public static class IpAllocator
     }
 
     /// <summary>
-    /// Niedrigste Adresse, die weder belegt noch in Quarantäne ist. null, wenn der Pool erschöpft ist.
+    /// Lowest address that is neither allocated nor quarantined. null if the pool is exhausted.
     /// </summary>
     public static Ipv4Address? NextFree(
         IEnumerable<Ipv4Cidr> cidrs,

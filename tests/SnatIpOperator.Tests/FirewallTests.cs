@@ -20,7 +20,7 @@ public class RuleMarkerTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("manuelle Regel")]
+    [InlineData("manual rule")]
     [InlineData("k8s-snat:silv:team-a")]
     [InlineData("k8s-snat:silv::uid")]
     public void Ignores_foreign_descriptions(string? description)

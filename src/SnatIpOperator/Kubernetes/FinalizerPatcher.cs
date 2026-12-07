@@ -10,8 +10,8 @@ using SnatIpOperator.Entities;
 namespace SnatIpOperator.Kubernetes;
 
 /// <summary>
-/// Setzt und entfernt den Finalizer auf CiliumPodIPPools per JSON-Patch.
-/// Ein Update des ganzen Objekts würde Felder verlieren, die im Modell fehlen.
+/// Adds and removes the finalizer on CiliumPodIPPools via JSON patch.
+/// Updating the whole object would drop fields that are not part of the model.
 /// </summary>
 public sealed class FinalizerPatcher(IKubernetesClient client)
 {

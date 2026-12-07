@@ -9,7 +9,7 @@ kind: ClusterRole
 metadata:
   name: snat-ip-operator
 rules:
-  # Cilium-Pools lesen; patch nur für den eigenen Finalizer (JSON-Patch)
+  # Read Cilium pools; patch is only used for our own finalizer (JSON patch)
   - apiGroups:
       - cilium.io
     resources:
@@ -71,7 +71,7 @@ subjects:
     name: snat-ip-operator
     namespace: snat-ip-operator
 ---
-# Leader Election nur im eigenen Namespace
+# Leader election only in the operator namespace
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
