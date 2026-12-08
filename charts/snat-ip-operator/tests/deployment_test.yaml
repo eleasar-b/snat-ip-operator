@@ -1,0 +1,118 @@
+suite: deployment
+templates:
+  - deployment.yaml
+  - serviceaccount.yaml
+  - rbac.yaml
+release:
+  name: snat-ip-operator
+  namespace: snat-ip-operator
+set:
+  operator.clusterName: test
+tests:
+  - it: uses the appVersion as default image tag
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/eleasar-b/snat-ip-operator:0.1.0
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+  - it: applies image overrides and pull secrets
+    template: deployment.yaml
+    set:
+      image.tag: main
+      image.pullPolicy: Always
+      image.imagePullSecrets:
+        - name: ghcr-pull
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/eleasar-b/snat-ip-operator:main
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: ghcr-pull
+  - it: applies scheduling and pod metadata values
+    template: deployment.yaml
+    set:
+      replicaCount: 2
+      nodeSelector:
+        kubernetes.io/os: linux
+      tolerations:
+        - key: dedicated
+          operator: Exists
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution: []
+      podAnnotations:
+        example.com/a: b
+      podLabels:
+        team: platform
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            kubernetes.io/os: linux
+      - equal:
+          path: spec.template.spec.tolerations[0].key
+          value: dedicated
+      - exists:
+          path: spec.template.spec.affinity.podAntiAffinity
+      - equal:
+          path: spec.template.metadata.annotations["example.com/a"]
+          value: b
+      - equal:
+          path: spec.template.metadata.labels.team
+          value: platform
+  - it: keeps the restricted security defaults
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+  - it: mounts the API key secret
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: unifi
+            secret:
+              secretName: snat-ip-operator-unifi
+              optional: true
+  - it: creates the service account with annotations
+    template: serviceaccount.yaml
+    set:
+      serviceAccount.annotations:
+        example.com/role: operator
+    asserts:
+      - equal:
+          path: metadata.name
+          value: snat-ip-operator
+      - equal:
+          path: metadata.annotations["example.com/role"]
+          value: operator
+  - it: uses an existing service account
+    set:
+      serviceAccount.create: false
+      serviceAccount.name: existing
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: serviceaccount.yaml
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: existing
+        template: deployment.yaml
+      - equal:
+          path: subjects[0].name
+          value: existing
+        template: rbac.yaml
+        documentIndex: 1

@@ -1,0 +1,58 @@
+suite: policies
+templates:
+  - policies/annotation-owner.yaml
+  - policies/namespace-pool-name.yaml
+  - policies/podippool-ipv4-only.yaml
+set:
+  operator.clusterName: test
+tests:
+  - it: renders a policy and a binding per file by default
+    asserts:
+      - hasDocuments:
+          count: 2
+  - it: renders nothing when policies.enabled is false
+    set:
+      policies.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: allows the default portal service account
+    template: policies/annotation-owner.yaml
+    documentIndex: 0
+    asserts:
+      - contains:
+          path: spec.variables
+          content:
+            name: allowedUsers
+            expression: "['system:serviceaccount:paas-portal:paas-portal']"
+  - it: allows several portal service accounts
+    template: policies/annotation-owner.yaml
+    documentIndex: 0
+    set:
+      policies.portalServiceAccounts:
+        - namespace: portal
+          name: portal
+        - namespace: automation
+          name: argocd
+    asserts:
+      - contains:
+          path: spec.variables
+          content:
+            name: allowedUsers
+            expression: "['system:serviceaccount:portal:portal', 'system:serviceaccount:automation:argocd']"
+  - it: allows system:masters by default
+    template: policies/annotation-owner.yaml
+    documentIndex: 0
+    asserts:
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: "'system:masters' in request.userInfo.groups$"
+  - it: does not allow system:masters when allowSystemMasters is false
+    template: policies/annotation-owner.yaml
+    documentIndex: 0
+    set:
+      policies.allowSystemMasters: false
+    asserts:
+      - equal:
+          path: spec.validations[0].expression
+          value: variables.newValue == variables.oldValue || request.userInfo.username in variables.allowedUsers

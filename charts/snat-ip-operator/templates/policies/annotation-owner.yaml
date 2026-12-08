@@ -1,9 +1,12 @@
-# Only the portal (and cluster admins) may set, change or remove the SNAT annotation.
-# Adjust the portal service account in the list below.
+{{- if .Values.policies.enabled }}
+# Only the portal (and optionally cluster admins) may set, change or remove the SNAT annotation.
+# The portal service accounts are configured in policies.portalServiceAccounts.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
   name: snat-annotation-owner
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -29,19 +32,24 @@ spec:
         oldObject != null && has(oldObject.metadata.annotations) && variables.key in oldObject.metadata.annotations
         ? oldObject.metadata.annotations[variables.key] : ''
     - name: allowedUsers
-      expression: "['system:serviceaccount:paas-portal:paas-portal']"
+      expression: {{ include "snat-ip-operator.portalUsers" . | quote }}
   validations:
     - expression: >-
         variables.newValue == variables.oldValue ||
-        request.userInfo.username in variables.allowedUsers ||
+        request.userInfo.username in variables.allowedUsers
+        {{- if .Values.policies.allowSystemMasters }} ||
         'system:masters' in request.userInfo.groups
+        {{- end }}
       message: Only the self-service portal may set the annotation ipam.ebyte.ch/snat-ip-pool
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
   name: snat-annotation-owner
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   policyName: snat-annotation-owner
   validationActions:
     - Deny
+{{- end }}

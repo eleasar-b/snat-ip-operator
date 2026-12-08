@@ -1,0 +1,37 @@
+# Values for the PoC cluster "silv".
+# helm upgrade --install snat-ip-operator charts/snat-ip-operator \
+#   --namespace snat-ip-operator -f charts/snat-ip-operator/values-silv.yaml
+
+image:
+  # CI publishes :main from the main branch; switch to a release tag once one exists.
+  tag: main
+  pullPolicy: Always
+  # imagePullSecrets:
+  #   - name: ghcr-pull
+
+operator:
+  clusterName: silv
+  resyncInterval: "00:05:00"
+  providers:
+    unifi-silv:
+      Type: UniFi
+      UniFi:
+        BaseUrl: https://10.60.0.1
+        Site: default
+        InsecureSkipTlsVerify: false
+    dry-run:
+      Type: InMemory
+
+unifi:
+  existingSecret: snat-ip-operator-unifi
+  secretKey: api-key
+  # caCertificate:
+  #   existingConfigMap: unifi-ca
+  #   key: ca.crt
+
+policies:
+  enabled: true
+  portalServiceAccounts:
+    - namespace: paas-portal
+      name: paas-portal
+  allowSystemMasters: true

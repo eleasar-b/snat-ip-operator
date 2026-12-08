@@ -15,7 +15,7 @@ using SnatIpOperator.Kubernetes;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-// Configuration from the ConfigMap (deploy/operator/configmap.yaml), mounted as config/appsettings.json
+// Configuration from the ConfigMap rendered by the Helm chart (charts/snat-ip-operator), mounted as config/appsettings.json
 builder.Configuration.AddJsonFile(
     Path.Combine(AppContext.BaseDirectory, "config", "appsettings.json"),
     optional: true,

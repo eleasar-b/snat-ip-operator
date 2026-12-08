@@ -1,0 +1,79 @@
+suite: required values
+templates:
+  - configmap.yaml
+  - deployment.yaml
+tests:
+  - it: fails without operator.clusterName
+    template: configmap.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: clusterName
+  - it: rejects an invalid operator.clusterName
+    template: configmap.yaml
+    set:
+      operator.clusterName: Not_Valid
+    asserts:
+      - failedTemplate:
+          errorPattern: clusterName
+  - it: fails without unifi.existingSecret
+    template: deployment.yaml
+    set:
+      operator.clusterName: test
+      unifi.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: existingSecret
+  - it: fails without unifi.secretKey
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      unifi.secretKey: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: secretKey
+  - it: rejects a UniFi provider without BaseUrl
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      operator.providers:
+        broken:
+          Type: UniFi
+          UniFi:
+            Site: default
+    asserts:
+      - failedTemplate:
+          errorPattern: BaseUrl
+  - it: rejects an unknown provider type
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      operator.providers:
+        broken:
+          Type: PfSense
+    asserts:
+      - failedTemplate:
+          errorPattern: Type
+  - it: rejects both CA certificate sources
+    template: deployment.yaml
+    set:
+      operator.clusterName: test
+      unifi.caCertificate.existingSecret: ca
+      unifi.caCertificate.existingConfigMap: ca
+    asserts:
+      - failedTemplate: {}
+  - it: renders with only operator.clusterName set
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+    asserts:
+      - notFailedTemplate: {}
+      - equal:
+          path: data["appsettings.json"]
+          value: |
+            {
+              "SnatOperator": {
+                "ClusterName": "test",
+                "Providers": {},
+                "ResyncInterval": "00:05:00"
+              }
+            }

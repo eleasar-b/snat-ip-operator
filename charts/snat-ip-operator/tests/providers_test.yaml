@@ -1,0 +1,127 @@
+suite: providers
+templates:
+  - configmap.yaml
+  - deployment.yaml
+set:
+  operator.clusterName: test
+  operator.providers:
+    unifi-a:
+      Type: UniFi
+      UniFi:
+        BaseUrl: https://10.0.0.1
+        Site: default
+    unifi-b:
+      Type: UniFi
+      UniFi:
+        BaseUrl: https://10.0.1.1
+        Site: branch
+        ApiKeyFile: /var/run/secrets/unifi/api-key-b
+        Timeout: "00:00:10"
+    dry-run:
+      Type: InMemory
+tests:
+  - it: renders all providers into appsettings.json
+    template: configmap.yaml
+    asserts:
+      - equal:
+          path: data["appsettings.json"]
+          value: |
+            {
+              "SnatOperator": {
+                "ClusterName": "test",
+                "Providers": {
+                  "dry-run": {
+                    "Type": "InMemory"
+                  },
+                  "unifi-a": {
+                    "Type": "UniFi",
+                    "UniFi": {
+                      "ApiKeyFile": "/var/run/secrets/unifi/api-key",
+                      "BaseUrl": "https://10.0.0.1",
+                      "Site": "default"
+                    }
+                  },
+                  "unifi-b": {
+                    "Type": "UniFi",
+                    "UniFi": {
+                      "ApiKeyFile": "/var/run/secrets/unifi/api-key-b",
+                      "BaseUrl": "https://10.0.1.1",
+                      "Site": "branch",
+                      "Timeout": "00:00:10"
+                    }
+                  }
+                },
+                "ResyncInterval": "00:05:00"
+              }
+            }
+  - it: uses a custom secret key for the API key file
+    template: configmap.yaml
+    set:
+      unifi.secretKey: token
+    asserts:
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"ApiKeyFile": "/var/run/secrets/unifi/token"'
+  - it: adds the CA certificate path to UniFi providers only
+    template: configmap.yaml
+    set:
+      unifi.caCertificate.existingConfigMap: unifi-ca
+    asserts:
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"CaCertificatePath": "/var/run/secrets/unifi-ca/ca.crt"'
+      - notMatchRegex:
+          path: data["appsettings.json"]
+          pattern: '"dry-run": \{\s*"CaCertificatePath"'
+  - it: mounts the CA certificate from a ConfigMap
+    template: deployment.yaml
+    set:
+      unifi.caCertificate.existingConfigMap: unifi-ca
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: unifi-ca
+            configMap:
+              name: unifi-ca
+              items:
+                - key: ca.crt
+                  path: ca.crt
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: unifi-ca
+            mountPath: /var/run/secrets/unifi-ca
+            readOnly: true
+  - it: mounts the CA certificate from a Secret
+    template: deployment.yaml
+    set:
+      unifi.caCertificate.existingSecret: unifi-ca
+      unifi.caCertificate.key: root.pem
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: unifi-ca
+            secret:
+              secretName: unifi-ca
+              items:
+                - key: root.pem
+                  path: root.pem
+  - it: does not mount a CA certificate by default
+    template: deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          any: true
+          content:
+            name: unifi-ca
+  - it: changes the config checksum when providers change
+    template: deployment.yaml
+    set:
+      operator.providers:
+        dry-run:
+          Type: InMemory
+    asserts:
+      - exists:
+          path: spec.template.metadata.annotations["checksum/config"]

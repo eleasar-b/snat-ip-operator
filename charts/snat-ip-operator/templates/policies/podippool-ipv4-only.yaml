@@ -1,8 +1,11 @@
+{{- if .Values.policies.enabled }}
 # CiliumPodIPPools with the SNAT annotation are IPv4-only.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
   name: snat-podippool-ipv4-only
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -31,7 +34,10 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
   name: snat-podippool-ipv4-only
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   policyName: snat-podippool-ipv4-only
   validationActions:
     - Deny
+{{- end }}

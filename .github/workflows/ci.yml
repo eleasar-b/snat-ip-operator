@@ -4,11 +4,18 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
   pull_request:
 
 permissions:
   contents: read
   packages: write
+
+env:
+  HELM_VERSION: v3.22.2
+  HELM_UNITTEST_VERSION: v1.3.0
+  KUBECONFORM_VERSION: v0.8.0
 
 jobs:
   test:
@@ -19,6 +26,33 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test --solution SnatIpOperator.slnx
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install tools
+        run: |
+          helm plugin install https://github.com/helm-unittest/helm-unittest --version "${HELM_UNITTEST_VERSION}"
+          mkdir -p "${HOME}/.local/bin"
+          curl -sSfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar xz -C "${HOME}/.local/bin" kubeconform
+          echo "${HOME}/.local/bin" >> "${GITHUB_PATH}"
+          pip install pyyaml
+      - name: Check that the chart CRDs match deploy/crds
+        run: make chart-crds-check
+      - name: Lint
+        run: make chart-lint
+      - name: Unit tests
+        run: make chart-test
+      - name: Validate rendered manifests with kubeconform
+        run: make chart-validate
 
   image:
     needs: test
@@ -31,10 +65,52 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image tags
+        id: tags
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tags=${image}:${GITHUB_REF_NAME#v}" >> "${GITHUB_OUTPUT}"
+          else
+            {
+              echo "tags<<EOF"
+              echo "${image}:main"
+              echo "${image}:${GITHUB_SHA}"
+              echo "EOF"
+            } >> "${GITHUB_OUTPUT}"
+          fi
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: |
-            ghcr.io/${{ github.repository }}:main
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
+          tags: ${{ steps.tags.outputs.tags }}
+
+  chart-publish:
+    needs:
+      - chart
+      - image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Check that the tag matches the chart version
+        id: version
+        run: |
+          version="$(awk '/^version:/ { print $2 }' charts/snat-ip-operator/Chart.yaml)"
+          app_version="$(awk '/^appVersion:/ { print $2 }' charts/snat-ip-operator/Chart.yaml)"
+          if [[ "${GITHUB_REF_NAME#v}" != "${version}" || "${version}" != "${app_version}" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match chart version ${version} / appVersion ${app_version}" >&2
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+      - name: Package
+        run: helm package charts/snat-ip-operator --destination build
+      - name: Push to ghcr.io
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "${GITHUB_TOKEN}" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm push "build/snat-ip-operator-${{ steps.version.outputs.version }}.tgz" "oci://ghcr.io/${{ github.repository_owner }}/charts"
