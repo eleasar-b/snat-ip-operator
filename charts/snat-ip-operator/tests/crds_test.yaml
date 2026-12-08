@@ -1,0 +1,37 @@
+suite: crds
+templates:
+  - customresourcedefinitions.yaml
+set:
+  operator.clusterName: test
+tests:
+  - it: installs both CRDs by default and keeps them on uninstall
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: CustomResourceDefinition
+      - equal:
+          path: metadata.annotations["helm.sh/resource-policy"]
+          value: keep
+  - it: renders the SNATIPPool CRD
+    documentSelector:
+      path: metadata.name
+      value: snatippools.ipam.ebyte.ch
+    asserts:
+      - equal:
+          path: spec.names.kind
+          value: SNATIPPool
+  - it: renders the SNATIPAllocation CRD
+    documentSelector:
+      path: metadata.name
+      value: snatipallocations.ipam.ebyte.ch
+    asserts:
+      - equal:
+          path: spec.names.kind
+          value: SNATIPAllocation
+  - it: skips the CRDs when crds.install is false
+    set:
+      crds.install: false
+    asserts:
+      - hasDocuments:
+          count: 0

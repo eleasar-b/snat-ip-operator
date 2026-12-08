@@ -1,0 +1,96 @@
+# Default values for snat-ip-operator.
+
+image:
+  repository: ghcr.io/eleasar-b/snat-ip-operator
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+  # The image is private on ghcr.io; reference an existing docker-registry secret here.
+  imagePullSecrets: []
+  # imagePullSecrets:
+  #   - name: ghcr-pull
+
+operator:
+  # Required. Cluster identifier written into the firewall rule description.
+  # Must be unique per firewall: ^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$
+  clusterName: ""
+  # Interval for drift correction, orphan cleanup and quarantine expiry (TimeSpan, hh:mm:ss).
+  resyncInterval: "00:05:00"
+  # Firewall providers, referenced by SNATIPPool.spec.providerRef.
+  # Same structure as SnatOperator.Providers in appsettings.json.
+  # For UniFi providers, UniFi.ApiKeyFile and UniFi.CaCertificatePath are filled in
+  # from the unifi section below unless they are set explicitly.
+  providers: {}
+  # providers:
+  #   unifi-example:
+  #     Type: UniFi
+  #     UniFi:
+  #       BaseUrl: https://10.0.0.1
+  #       Site: default
+  #       InsecureSkipTlsVerify: false
+  #   dry-run:
+  #     Type: InMemory
+
+unifi:
+  # Existing secret holding the UniFi API key. Mounted at /var/run/secrets/unifi (optional mount).
+  existingSecret: snat-ip-operator-unifi
+  # Key of the API key in existingSecret.
+  secretKey: api-key
+  # Optional CA used to validate the UniFi console certificate (PEM).
+  # Set either existingSecret or existingConfigMap, not both.
+  caCertificate:
+    existingSecret: ""
+    existingConfigMap: ""
+    key: ca.crt
+
+policies:
+  # Install the ValidatingAdmissionPolicies (Kubernetes 1.30+).
+  enabled: true
+  # Service accounts allowed to set, change or remove the annotation ipam.ebyte.ch/snat-ip-pool.
+  portalServiceAccounts:
+    - namespace: paas-portal
+      name: paas-portal
+  # Also allow members of system:masters to change the annotation.
+  allowSystemMasters: true
+
+crds:
+  # Install the CRDs. They are kept on helm uninstall (helm.sh/resource-policy: keep).
+  install: true
+
+# Leader election: multiple replicas are possible, only one is active at a time.
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+podAnnotations: {}
+
+podLabels: {}
+
+serviceAccount:
+  create: true
+  # Defaults to the release full name.
+  name: ""
+  annotations: {}

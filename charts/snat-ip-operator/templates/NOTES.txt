@@ -1,0 +1,15 @@
+snat-ip-operator {{ .Chart.AppVersion }} was deployed to namespace {{ .Release.Namespace }}.
+
+Cluster name: {{ .Values.operator.clusterName }}
+Providers: {{ keys .Values.operator.providers | sortAlpha | join ", " | default "none" }}
+
+The UniFi API key is read from secret {{ .Values.unifi.existingSecret }}, key {{ .Values.unifi.secretKey }}:
+
+  kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.unifi.existingSecret }} \
+    --from-literal={{ .Values.unifi.secretKey }}='<UniFi API key>'
+
+Check the operator:
+
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl get snatpool
+  kubectl get snatalloc

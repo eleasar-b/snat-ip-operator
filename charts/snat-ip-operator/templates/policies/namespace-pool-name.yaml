@@ -1,8 +1,11 @@
+{{- if .Values.policies.enabled }}
 # A namespace may only use the CiliumPodIPPool with its own name (1:1).
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
   name: snat-namespace-pool-name
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   failurePolicy: Fail
   matchConstraints:
@@ -27,7 +30,10 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
   name: snat-namespace-pool-name
+  labels:
+    {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
   policyName: snat-namespace-pool-name
   validationActions:
     - Deny
+{{- end }}

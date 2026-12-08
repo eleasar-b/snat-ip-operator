@@ -1,0 +1,296 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "image",
+    "operator",
+    "unifi",
+    "policies",
+    "crds",
+    "serviceAccount"
+  ],
+  "properties": {
+    "global": {
+      "type": "object"
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "pullPolicy"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "description": "Image tag. Defaults to the chart appVersion."
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clusterName"
+      ],
+      "properties": {
+        "clusterName": {
+          "type": "string",
+          "description": "Cluster identifier written into the rule description. Must be unique per firewall.",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$"
+        },
+        "resyncInterval": {
+          "type": "string",
+          "description": "TimeSpan for drift correction, orphan cleanup and quarantine expiry, e.g. 00:05:00.",
+          "pattern": "^([0-9]+\\.)?[0-9]{1,2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?$"
+        },
+        "providers": {
+          "type": "object",
+          "description": "Firewall providers, same structure as SnatOperator.Providers in appsettings.json.",
+          "additionalProperties": {
+            "$ref": "#/definitions/provider"
+          }
+        }
+      }
+    },
+    "unifi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "existingSecret",
+        "secretKey"
+      ],
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "secretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caCertificate": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "existingConfigMap": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "not": {
+            "required": [
+              "existingSecret",
+              "existingConfigMap"
+            ],
+            "properties": {
+              "existingSecret": {
+                "minLength": 1
+              },
+              "existingConfigMap": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "portalServiceAccounts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "namespace",
+              "name"
+            ],
+            "properties": {
+              "namespace": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+              }
+            }
+          }
+        },
+        "allowSystemMasters": {
+          "type": "boolean"
+        }
+      }
+    },
+    "crds": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "install": {
+          "type": "boolean"
+        }
+      }
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resources": {
+      "type": "object"
+    },
+    "securityContext": {
+      "type": "object"
+    },
+    "podSecurityContext": {
+      "type": "object"
+    },
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "affinity": {
+      "type": "object"
+    },
+    "podAnnotations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "podLabels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Type"
+      ],
+      "properties": {
+        "Type": {
+          "type": "string",
+          "enum": [
+            "UniFi",
+            "InMemory"
+          ]
+        },
+        "UniFi": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "BaseUrl": {
+              "type": "string",
+              "pattern": "^https?://"
+            },
+            "Site": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ApiKeyFile": {
+              "type": "string"
+            },
+            "CaCertificatePath": {
+              "type": "string"
+            },
+            "InsecureSkipTlsVerify": {
+              "type": "boolean"
+            },
+            "Timeout": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "Type": {
+            "const": "UniFi"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "UniFi"
+        ],
+        "properties": {
+          "UniFi": {
+            "required": [
+              "BaseUrl"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

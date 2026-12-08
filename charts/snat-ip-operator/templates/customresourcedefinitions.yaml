@@ -1,0 +1,16 @@
+{{- /*
+CRDs are copied from deploy/crds (generated, see README) to files/crds with
+"make chart-crds". They are rendered as templates so that crds.install can
+disable them and so that they are kept on helm uninstall.
+*/}}
+{{- if .Values.crds.install }}
+{{- range $path, $_ := .Files.Glob "files/crds/*.yaml" }}
+{{- $crd := $.Files.Get $path | fromYaml }}
+{{- $annotations := merge (dict "helm.sh/resource-policy" "keep") (default dict $crd.metadata.annotations) }}
+{{- $labels := merge (include "snat-ip-operator.labels" $ | fromYaml) (default dict $crd.metadata.labels) }}
+{{- $_ := set $crd.metadata "annotations" $annotations }}
+{{- $_ := set $crd.metadata "labels" $labels }}
+---
+{{ toYaml $crd }}
+{{- end }}
+{{- end }}

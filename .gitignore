@@ -6,3 +6,4 @@ obj/
 TestResults/
 spike/output/
 appsettings.Local.json
+build/

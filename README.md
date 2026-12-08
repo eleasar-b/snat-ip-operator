@@ -52,22 +52,72 @@ Results are written to `spike/output/` (git-ignored).
 
 ## Deployment
 
+The operator is installed with the Helm chart in `charts/snat-ip-operator`. Releases (`v*` tags) are published as an OCI artifact to `oci://ghcr.io/eleasar-b/charts/snat-ip-operator`. The chart installs the operator, its RBAC, the CRDs and the ValidatingAdmissionPolicies (Kubernetes 1.30+).
+
 ```sh
-# Image: CI builds ghcr.io/eleasar-b/snat-ip-operator:main (private, needs an imagePullSecret)
-kubectl apply -k deploy/
+# The namespace should enforce the restricted Pod Security Standard
+kubectl create namespace snat-ip-operator
+kubectl label namespace snat-ip-operator pod-security.kubernetes.io/enforce=restricted
+
+# UniFi API key (secret name and key: unifi.existingSecret / unifi.secretKey)
 kubectl -n snat-ip-operator create secret generic snat-ip-operator-unifi --from-literal=api-key='...'
 
-# Dry run with the InMemory provider
+# Image pull secret: the image ghcr.io/eleasar-b/snat-ip-operator is private
+kubectl -n snat-ip-operator create secret docker-registry ghcr-pull \
+  --docker-server=ghcr.io --docker-username=<user> --docker-password=<token>
+
+# From a release
+helm upgrade --install snat-ip-operator oci://ghcr.io/eleasar-b/charts/snat-ip-operator \
+  --version 0.1.0 --namespace snat-ip-operator -f my-values.yaml
+
+# From the repository (PoC cluster silv)
+helm upgrade --install snat-ip-operator charts/snat-ip-operator \
+  --namespace snat-ip-operator -f charts/snat-ip-operator/values-silv.yaml
+
+# Dry run with the InMemory provider (needs a provider named dry-run)
 kubectl apply -f deploy/examples/snatippool.yaml
 kubectl apply -f deploy/examples/namespace.yaml
 kubectl get snatalloc team-a -o yaml
 ```
 
-Adjust:
+### Values
 
-- `deploy/operator/configmap.yaml`: `ClusterName`, provider URL, site.
-- `deploy/policies/annotation-owner.yaml`: the portal's service account.
-- The `CiliumPodIPPool` apiVersion (`cilium.io/v2alpha1`) must match your Cilium version; otherwise change it in `Entities/V2Alpha1CiliumPodIpPool.cs`.
+| Value | Default | Description |
+| --- | --- | --- |
+| `image.repository` | `ghcr.io/eleasar-b/snat-ip-operator` | Operator image |
+| `image.tag` | chart `appVersion` | Image tag |
+| `image.pullPolicy` | `IfNotPresent` | Image pull policy |
+| `image.imagePullSecrets` | `[]` | Pull secrets (list of `name` entries) |
+| `operator.clusterName` | required | Cluster identifier in the rule description, unique per firewall |
+| `operator.resyncInterval` | `00:05:00` | Drift correction, orphan cleanup and quarantine expiry interval |
+| `operator.providers` | `{}` | Firewall providers, same structure as `SnatOperator.Providers` in `appsettings.json` |
+| `unifi.existingSecret` | `snat-ip-operator-unifi` | Secret with the UniFi API key, mounted at `/var/run/secrets/unifi` |
+| `unifi.secretKey` | `api-key` | Key of the API key in that secret |
+| `unifi.caCertificate.existingSecret` / `existingConfigMap` | empty | Optional CA (PEM) for the console certificate, mounted at `/var/run/secrets/unifi-ca` |
+| `unifi.caCertificate.key` | `ca.crt` | Key of the CA certificate |
+| `policies.enabled` | `true` | Install the ValidatingAdmissionPolicies |
+| `policies.portalServiceAccounts` | `paas-portal/paas-portal` | Service accounts (`namespace`, `name`) allowed to set the SNAT annotation |
+| `policies.allowSystemMasters` | `true` | Also allow `system:masters` to set the SNAT annotation |
+| `crds.install` | `true` | Install the CRDs (kept on `helm uninstall`) |
+| `serviceAccount.create` / `name` / `annotations` | `true` / release name / `{}` | Service account |
+
+`replicaCount`, `resources`, `podSecurityContext`, `securityContext`, `nodeSelector`, `tolerations`, `affinity`, `podAnnotations` and `podLabels` work as usual. All values are validated by `values.schema.json`.
+
+For UniFi providers the chart sets `UniFi.ApiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `UniFi.CaCertificatePath`, unless the provider sets them itself. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `ApiKeyFile`.
+
+Also check: the `CiliumPodIPPool` apiVersion (`cilium.io/v2alpha1`) must match your Cilium version; otherwise change it in `Entities/V2Alpha1CiliumPodIpPool.cs`.
+
+### Migrating from the kustomize manifests
+
+Helm does not adopt existing resources. Before the first `helm install`, delete the operator resources that were applied with `kubectl apply -k deploy/` (Deployment, ConfigMap, ServiceAccount, RBAC and the ValidatingAdmissionPolicies and bindings), but **not** the CRDs: deleting them deletes all `SNATIPPool` and `SNATIPAllocation` objects. Let Helm adopt the CRDs instead:
+
+```sh
+for crd in snatippools.ipam.ebyte.ch snatipallocations.ipam.ebyte.ch; do
+  kubectl label crd "$crd" app.kubernetes.io/managed-by=Helm --overwrite
+  kubectl annotate crd "$crd" meta.helm.sh/release-name=snat-ip-operator \
+    meta.helm.sh/release-namespace=snat-ip-operator --overwrite
+done
+```
 
 ## Development
 
@@ -79,6 +129,12 @@ dotnet tool restore
 dotnet kubeops generate operator snat-ip-operator src/SnatIpOperator/SnatIpOperator.csproj --out /tmp/gen
 cp /tmp/gen/snatippools_ipam_ebyte_ch.yaml deploy/crds/snatippools.yaml
 cp /tmp/gen/snatipallocations_ipam_ebyte_ch.yaml deploy/crds/snatipallocations.yaml
+
+# Copy the CRDs into the chart (CI fails if they differ)
+make chart-crds
+
+# Chart checks: CRD diff, helm lint, helm-unittest, kubeconform (needs helm, helm-unittest, kubeconform, python3 with PyYAML)
+make chart-check
 ```
 
 Conventions: see `CLAUDE.md` (English only, Allman braces).
