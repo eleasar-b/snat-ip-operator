@@ -64,18 +64,26 @@ Prints "true" if a UniFi CA certificate source is configured.
 {{- end }}
 
 {{/*
-Content of appsettings.json. UniFi providers get ApiKeyFile and CaCertificatePath
-from the unifi values unless they set them explicitly.
+Content of appsettings.json. The provider values are camelCase and are mapped to the
+PascalCase properties of SnatOperator.Providers. UniFi providers get apiKeyFile and
+caCertificatePath from the unifi values unless they set them explicitly.
 */}}
 {{- define "snat-ip-operator.appsettings" -}}
 {{- $clusterName := required "operator.clusterName is required" .Values.operator.clusterName }}
 {{- $caEnabled := include "snat-ip-operator.caCertificateEnabled" . }}
+{{- $unifiKeys := dict "baseUrl" "BaseUrl" "site" "Site" "apiKeyFile" "ApiKeyFile" "caCertificatePath" "CaCertificatePath" "insecureSkipTlsVerify" "InsecureSkipTlsVerify" "timeout" "Timeout" }}
 {{- $providers := dict }}
 {{- range $name, $provider := .Values.operator.providers }}
 {{- if $provider }}
-{{- $p := deepCopy $provider }}
-{{- if eq (toString $p.Type) "UniFi" }}
-{{- $u := default dict $p.UniFi }}
+{{- $p := dict "Type" $provider.type }}
+{{- if eq (lower (toString $provider.type)) "unifi" }}
+{{- $values := default dict $provider.unifi }}
+{{- $u := dict }}
+{{- range $key, $property := $unifiKeys }}
+{{- if hasKey $values $key }}
+{{- $_ := set $u $property (get $values $key) }}
+{{- end }}
+{{- end }}
 {{- if not $u.ApiKeyFile }}
 {{- $_ := set $u "ApiKeyFile" (printf "%s/%s" (include "snat-ip-operator.unifiSecretDir" $) $.Values.unifi.secretKey) }}
 {{- end }}

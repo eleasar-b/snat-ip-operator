@@ -14,13 +14,13 @@ operator:
   resyncInterval: "00:05:00"
   providers:
     unifi-silv:
-      Type: UniFi
-      UniFi:
-        BaseUrl: https://10.60.0.1
-        Site: default
-        InsecureSkipTlsVerify: false
+      type: UniFi
+      unifi:
+        baseUrl: https://10.60.0.1
+        site: default
+        insecureSkipTlsVerify: false
     dry-run:
-      Type: InMemory
+      type: InMemory
 
 unifi:
   existingSecret: snat-ip-operator-unifi

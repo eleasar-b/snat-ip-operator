@@ -31,28 +31,40 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: secretKey
-  - it: rejects a UniFi provider without BaseUrl
+  - it: rejects a UniFi provider without baseUrl
     template: configmap.yaml
     set:
       operator.clusterName: test
       operator.providers:
         broken:
-          Type: UniFi
-          UniFi:
-            Site: default
+          type: UniFi
+          unifi:
+            site: default
     asserts:
       - failedTemplate:
-          errorPattern: BaseUrl
+          errorPattern: baseUrl
   - it: rejects an unknown provider type
     template: configmap.yaml
     set:
       operator.clusterName: test
       operator.providers:
         broken:
-          Type: PfSense
+          type: PfSense
     asserts:
       - failedTemplate:
-          errorPattern: Type
+          errorPattern: type
+  - it: rejects PascalCase provider keys
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      operator.providers:
+        legacy:
+          type: UniFi
+          unifi:
+            BaseUrl: https://10.0.0.1
+    asserts:
+      - failedTemplate:
+          errorPattern: BaseUrl
   - it: rejects both CA certificate sources
     template: deployment.yaml
     set:

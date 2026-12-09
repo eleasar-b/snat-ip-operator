@@ -17,19 +17,21 @@ operator:
   # Interval for drift correction, orphan cleanup and quarantine expiry (TimeSpan, hh:mm:ss).
   resyncInterval: "00:05:00"
   # Firewall providers, referenced by SNATIPPool.spec.providerRef.
-  # Same structure as SnatOperator.Providers in appsettings.json.
-  # For UniFi providers, UniFi.ApiKeyFile and UniFi.CaCertificatePath are filled in
-  # from the unifi section below unless they are set explicitly.
+  # Rendered into SnatOperator.Providers in appsettings.json (keys mapped to PascalCase).
+  # Provider settings: type (UniFi or InMemory) and, for UniFi, unifi.baseUrl, unifi.site,
+  # unifi.apiKeyFile, unifi.caCertificatePath, unifi.insecureSkipTlsVerify, unifi.timeout.
+  # unifi.apiKeyFile and unifi.caCertificatePath are filled in from the unifi section
+  # below unless they are set explicitly.
   providers: {}
   # providers:
   #   unifi-example:
-  #     Type: UniFi
-  #     UniFi:
-  #       BaseUrl: https://10.0.0.1
-  #       Site: default
-  #       InsecureSkipTlsVerify: false
+  #     type: UniFi
+  #     unifi:
+  #       baseUrl: https://10.0.0.1
+  #       site: default
+  #       insecureSkipTlsVerify: false
   #   dry-run:
-  #     Type: InMemory
+  #     type: InMemory
 
 unifi:
   # Existing secret holding the UniFi API key. Mounted at /var/run/secrets/unifi (optional mount).

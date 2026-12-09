@@ -90,7 +90,7 @@ kubectl get snatalloc team-a -o yaml
 | `image.imagePullSecrets` | `[]` | Pull secrets (list of `name` entries) |
 | `operator.clusterName` | required | Cluster identifier in the rule description, unique per firewall |
 | `operator.resyncInterval` | `00:05:00` | Drift correction, orphan cleanup and quarantine expiry interval |
-| `operator.providers` | `{}` | Firewall providers, same structure as `SnatOperator.Providers` in `appsettings.json` |
+| `operator.providers` | `{}` | Firewall providers by name (`SNATIPPool.spec.providerRef`), see below |
 | `unifi.existingSecret` | `snat-ip-operator-unifi` | Secret with the UniFi API key, mounted at `/var/run/secrets/unifi` |
 | `unifi.secretKey` | `api-key` | Key of the API key in that secret |
 | `unifi.caCertificate.existingSecret` / `existingConfigMap` | empty | Optional CA (PEM) for the console certificate, mounted at `/var/run/secrets/unifi-ca` |
@@ -103,7 +103,23 @@ kubectl get snatalloc team-a -o yaml
 
 `replicaCount`, `resources`, `podSecurityContext`, `securityContext`, `nodeSelector`, `tolerations`, `affinity`, `podAnnotations` and `podLabels` work as usual. All values are validated by `values.schema.json`.
 
-For UniFi providers the chart sets `UniFi.ApiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `UniFi.CaCertificatePath`, unless the provider sets them itself. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `ApiKeyFile`.
+Providers use camelCase keys like the rest of the chart. The chart maps them to the PascalCase properties of `SnatOperator.Providers` in `appsettings.json`:
+
+```yaml
+operator:
+  providers:
+    unifi-silv:
+      type: UniFi
+      unifi:
+        baseUrl: https://10.60.0.1
+        site: default
+        insecureSkipTlsVerify: false
+        # apiKeyFile, caCertificatePath and timeout (TimeSpan) are optional
+    dry-run:
+      type: InMemory
+```
+
+For UniFi providers the chart sets `unifi.apiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `unifi.caCertificatePath`, unless the provider sets them itself. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `apiKeyFile`.
 
 Also check: the `CiliumPodIPPool` apiVersion (`cilium.io/v2alpha1`) must match your Cilium version; otherwise change it in `Entities/V2Alpha1CiliumPodIpPool.cs`.
 
