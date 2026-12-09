@@ -6,19 +6,19 @@ set:
   operator.clusterName: test
   operator.providers:
     unifi-a:
-      Type: UniFi
-      UniFi:
-        BaseUrl: https://10.0.0.1
-        Site: default
+      type: UniFi
+      unifi:
+        baseUrl: https://10.0.0.1
+        site: default
     unifi-b:
-      Type: UniFi
-      UniFi:
-        BaseUrl: https://10.0.1.1
-        Site: branch
-        ApiKeyFile: /var/run/secrets/unifi/api-key-b
-        Timeout: "00:00:10"
+      type: UniFi
+      unifi:
+        baseUrl: https://10.0.1.1
+        site: branch
+        apiKeyFile: /var/run/secrets/unifi/api-key-b
+        timeout: "00:00:10"
     dry-run:
-      Type: InMemory
+      type: InMemory
 tests:
   - it: renders all providers into appsettings.json
     template: configmap.yaml
@@ -121,7 +121,20 @@ tests:
     set:
       operator.providers:
         dry-run:
-          Type: InMemory
+          type: InMemory
     asserts:
       - exists:
           path: spec.template.metadata.annotations["checksum/config"]
+  - it: maps insecureSkipTlsVerify to InsecureSkipTlsVerify, also when false
+    template: configmap.yaml
+    set:
+      operator.providers:
+        unifi-a:
+          type: UniFi
+          unifi:
+            baseUrl: https://10.0.0.1
+            insecureSkipTlsVerify: false
+    asserts:
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"InsecureSkipTlsVerify": false'

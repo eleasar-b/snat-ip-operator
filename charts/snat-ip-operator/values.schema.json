@@ -74,7 +74,7 @@
         },
         "providers": {
           "type": "object",
-          "description": "Firewall providers, same structure as SnatOperator.Providers in appsettings.json.",
+          "description": "Firewall providers by name, referenced by SNATIPPool.spec.providerRef. Rendered into SnatOperator.Providers in appsettings.json.",
           "additionalProperties": {
             "$ref": "#/definitions/provider"
           }
@@ -235,38 +235,38 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "Type"
+        "type"
       ],
       "properties": {
-        "Type": {
+        "type": {
           "type": "string",
           "enum": [
             "UniFi",
             "InMemory"
           ]
         },
-        "UniFi": {
+        "unifi": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "BaseUrl": {
+            "baseUrl": {
               "type": "string",
               "pattern": "^https?://"
             },
-            "Site": {
+            "site": {
               "type": "string",
               "minLength": 1
             },
-            "ApiKeyFile": {
+            "apiKeyFile": {
               "type": "string"
             },
-            "CaCertificatePath": {
+            "caCertificatePath": {
               "type": "string"
             },
-            "InsecureSkipTlsVerify": {
+            "insecureSkipTlsVerify": {
               "type": "boolean"
             },
-            "Timeout": {
+            "timeout": {
               "type": "string"
             }
           }
@@ -274,19 +274,19 @@
       },
       "if": {
         "properties": {
-          "Type": {
+          "type": {
             "const": "UniFi"
           }
         }
       },
       "then": {
         "required": [
-          "UniFi"
+          "unifi"
         ],
         "properties": {
-          "UniFi": {
+          "unifi": {
             "required": [
-              "BaseUrl"
+              "baseUrl"
             ]
           }
         }
