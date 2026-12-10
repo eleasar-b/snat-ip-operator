@@ -100,7 +100,7 @@ kubectl -n snat-ip-operator create secret docker-registry ghcr-pull \
 
 # From a release
 helm upgrade --install snat-ip-operator oci://ghcr.io/eleasar-b/charts/snat-ip-operator \
-  --version 0.1.0 --namespace snat-ip-operator -f my-values.yaml
+  --version 0.2.0 --namespace snat-ip-operator -f my-values.yaml
 
 # From the repository (PoC cluster silv)
 helm upgrade --install snat-ip-operator charts/snat-ip-operator \
