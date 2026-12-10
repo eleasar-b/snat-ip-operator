@@ -26,6 +26,8 @@ crds:
 	$(DOTNET) kubeops generate operator snat-ip-operator src/SnatIpOperator/SnatIpOperator.csproj --out $(GEN_DIR)
 	cp $(GEN_DIR)/snatippools_ipam_ebyte_ch.yaml deploy/crds/snatippools.yaml
 	cp $(GEN_DIR)/snatipallocations_ipam_ebyte_ch.yaml deploy/crds/snatipallocations.yaml
+	# The generator writes no final newline (.editorconfig wants one)
+	sed -i -e '$$a\' deploy/crds/snatippools.yaml deploy/crds/snatipallocations.yaml
 
 ## Copy the generated CRDs from deploy/crds into the chart.
 chart-crds:
