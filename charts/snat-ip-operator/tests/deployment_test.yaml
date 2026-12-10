@@ -14,7 +14,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/eleasar-b/snat-ip-operator:0.1.0
+          value: ghcr.io/eleasar-b/snat-ip-operator:0.2.0
       - equal:
           path: spec.template.spec.containers[0].imagePullPolicy
           value: IfNotPresent
