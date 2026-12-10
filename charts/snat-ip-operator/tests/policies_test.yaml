@@ -2,7 +2,7 @@ suite: policies
 templates:
   - policies/annotation-owner.yaml
   - policies/namespace-pool-name.yaml
-  - policies/podippool-ipv4-only.yaml
+  - policies/podippool-cidrs.yaml
 set:
   operator.clusterName: test
 tests:
@@ -56,3 +56,16 @@ tests:
       - equal:
           path: spec.validations[0].expression
           value: variables.newValue == variables.oldValue || request.userInfo.username in variables.allowedUsers
+  - it: accepts IPv4, IPv6 and dual-stack CiliumPodIPPools
+    template: policies/podippool-cidrs.yaml
+    documentIndex: 0
+    asserts:
+      - lengthEqual:
+          path: spec.validations
+          count: 1
+      - matchRegex:
+          path: spec.validations[0].expression
+          pattern: object\.spec\.ipv6\.cidrs
+      - notMatchRegex:
+          path: spec.validations[0].expression
+          pattern: "!has\\(object\\.spec\\.ipv6\\)"

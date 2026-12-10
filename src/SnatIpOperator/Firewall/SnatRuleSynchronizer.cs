@@ -1,3 +1,5 @@
+using SnatIpOperator.Allocation;
+
 namespace SnatIpOperator.Firewall;
 
 /// <summary>
@@ -6,12 +8,16 @@ namespace SnatIpOperator.Firewall;
 /// </summary>
 public static class SnatRuleSynchronizer
 {
-    public sealed record DesiredAllocation(RuleMarker Marker, IReadOnlyList<string> SourceCidrs, IReadOnlyList<string> Targets, string TranslatedIp);
+    /// <summary>Traffic from <paramref name="SourceCidr"/> is translated to <paramref name="TranslatedIp"/>.</summary>
+    public sealed record DesiredSource(string SourceCidr, string TranslatedIp);
+
+    public sealed record DesiredAllocation(RuleMarker Marker, IReadOnlyList<DesiredSource> Sources, IReadOnlyList<string> Targets);
 
     public sealed record SyncResult(IReadOnlyList<SnatRule> Rules, int Created, int Updated, int Deleted);
 
     /// <summary>
     /// Ensures exactly one enabled rule exists for every combination of source CIDR and target.
+    /// Addresses are compared in canonical form, so a firewall that rewrites IPv6 notation causes no drift.
     /// </summary>
     public static async Task<SyncResult> SyncAllocationAsync(ISnatProvider provider, DesiredAllocation desired, CancellationToken cancellationToken)
     {
@@ -25,12 +31,18 @@ public static class SnatRuleSynchronizer
         var result = new List<SnatRule>();
         int created = 0, updated = 0, deleted = 0;
 
-        foreach (var source in desired.SourceCidrs.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        var sources = desired.Sources
+            .DistinctBy(s => IpText.Normalize(s.SourceCidr), StringComparer.Ordinal)
+            .OrderBy(s => IpText.Normalize(s.SourceCidr), StringComparer.Ordinal);
+
+        foreach (var source in sources)
         {
+            var sourceKey = IpText.Normalize(source.SourceCidr);
+            var translatedKey = IpText.Normalize(source.TranslatedIp);
             foreach (var target in desired.Targets.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             {
-                var spec = new SnatRuleSpec(desired.Marker, source, target, desired.TranslatedIp);
-                var matches = existing.Where(r => r.SourceCidr == source && r.Target == target).ToList();
+                var spec = new SnatRuleSpec(desired.Marker, source.SourceCidr, target, source.TranslatedIp);
+                var matches = existing.Where(r => IpText.Normalize(r.SourceCidr) == sourceKey && r.Target == target).ToList();
                 var keep = matches.FirstOrDefault();
 
                 if (keep is null)
@@ -38,7 +50,7 @@ public static class SnatRuleSynchronizer
                     result.Add(await provider.CreateRuleAsync(spec, cancellationToken));
                     created++;
                 }
-                else if (keep.TranslatedIp != desired.TranslatedIp || !keep.Enabled)
+                else if (IpText.Normalize(keep.TranslatedIp) != translatedKey || !keep.Enabled)
                 {
                     result.Add(await provider.UpdateRuleAsync(keep.Id, spec, cancellationToken));
                     updated++;

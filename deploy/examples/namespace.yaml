@@ -12,6 +12,10 @@ spec:
     cidrs:
       - 10.62.20.0/26
     maskSize: 28
+  ipv6:
+    cidrs:
+      - fd00:62:20::/80
+    maskSize: 96
 ---
 apiVersion: v1
 kind: Namespace

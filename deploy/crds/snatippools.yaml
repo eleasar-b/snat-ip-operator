@@ -35,7 +35,7 @@ spec:
           spec:
             properties:
               cidrs:
-                description: IPv4 CIDRs from which SNAT IPs are allocated.
+                description: IPv4 and/or IPv6 CIDRs from which SNAT IPs are allocated. Each namespace gets one IP per address family present.
                 items:
                   type: string
                 minItems: 1
@@ -52,7 +52,7 @@ spec:
                     type: string
                 type: object
               reserved:
-                description: Individual IPs within the CIDRs that are never allocated.
+                description: Individual IPv4 or IPv6 addresses within the CIDRs that are never allocated.
                 items:
                   type: string
                 type: array

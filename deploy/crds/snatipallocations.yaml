@@ -20,6 +20,10 @@ spec:
       name: IP
       priority: 0
       type: string
+    - jsonPath: .spec.ipv6
+      name: IPv6
+      priority: 0
+      type: string
     - jsonPath: .spec.snatIPPoolRef
       name: Pool
       priority: 0
@@ -35,10 +39,18 @@ spec:
           spec:
             properties:
               ip:
-                description: Allocated SNAT IP.
+                description: Allocated IPv4 SNAT address. Not set if the SNATIPPool has no IPv4 CIDRs.
+                nullable: true
                 type: string
                 x-kubernetes-validations:
                 - message: ip is immutable
+                  rule: self == oldSelf
+              ipv6:
+                description: Allocated IPv6 SNAT address. Not set if the SNATIPPool has no IPv6 CIDRs.
+                nullable: true
+                type: string
+                x-kubernetes-validations:
+                - message: ipv6 is immutable
                   rule: self == oldSelf
               podIPPoolRef:
                 description: Name of the CiliumPodIPPool (= namespace).
@@ -53,7 +65,6 @@ spec:
                 - message: snatIPPoolRef is immutable
                   rule: self == oldSelf
             required:
-            - ip
             - podIPPoolRef
             - snatIPPoolRef
             type: object
@@ -83,6 +94,8 @@ spec:
                     sourceCidr:
                       type: string
                     target:
+                      type: string
+                    translatedIp:
                       type: string
                   type: object
                 type: array

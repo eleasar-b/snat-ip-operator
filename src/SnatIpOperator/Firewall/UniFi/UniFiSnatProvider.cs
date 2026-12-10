@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 
 using Microsoft.Extensions.Logging;
 
+using SnatIpOperator.Allocation;
 using SnatIpOperator.Configuration;
 
 namespace SnatIpOperator.Firewall.UniFi;
@@ -20,6 +21,7 @@ namespace SnatIpOperator.Firewall.UniFi;
 /// - PUT replaces the whole document, so the current document is always modified and sent back.
 /// - rule_index must be unique.
 /// - SNAT requires out_interface (network _id) and ip_address.
+/// - ip_version (IPV4 or IPV6) must match the source CIDR and ip_address; one rule covers one address family.
 /// </summary>
 public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
 {
@@ -99,7 +101,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
                 ["exclude"] = false,
                 ["logging"] = false,
                 ["protocol"] = "all",
-                ["ip_version"] = "IPV4",
+                ["ip_version"] = IpVersionOf(spec),
                 ["ip_address"] = spec.TranslatedIp,
                 ["out_interface"] = networkId,
                 ["rule_index"] = nextIndex,
@@ -127,7 +129,9 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
             var created = (await ListNatDocumentsAsync(cancellationToken))
                 .Where(d => d["description"].AsString() == spec.Marker.ToString())
                 .Select(d => TryMapRule(d, out var rule) ? rule : null)
-                .FirstOrDefault(r => r is not null && r.SourceCidr == spec.SourceCidr && r.Target == spec.Target);
+                .FirstOrDefault(r => r is not null
+                    && IpText.Normalize(r.SourceCidr) == IpText.Normalize(spec.SourceCidr)
+                    && r.Target == spec.Target);
 
             logger.LogInformation("{Provider}: created SNAT rule {Source} -> {Target} as {Ip}", name, spec.SourceCidr, spec.Target, spec.TranslatedIp);
             return created ?? throw new SnatProviderException("Rule was created but cannot be found in the list.");
@@ -150,6 +154,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
 
             document["description"] = spec.Marker.ToString();
             document["enabled"] = true;
+            document["ip_version"] = IpVersionOf(spec);
             document["ip_address"] = spec.TranslatedIp;
             document["out_interface"] = await ResolveNetworkIdAsync(spec.Target, cancellationToken);
             var source = document["source_filter"] as JsonObject ?? new JsonObject();
@@ -193,6 +198,22 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
     {
         http.Dispose();
         writeLock.Dispose();
+    }
+
+    /// <summary>
+    /// UniFi ip_version of a rule. Source CIDR and translated IP must belong to the same family.
+    /// </summary>
+    internal static string IpVersionOf(SnatRuleSpec spec)
+    {
+        var source = IpText.FamilyOf(spec.SourceCidr);
+        var translated = IpText.FamilyOf(spec.TranslatedIp);
+        if (source is null || source != translated)
+        {
+            throw new SnatProviderException(
+                $"Source '{spec.SourceCidr}' and translated IP '{spec.TranslatedIp}' must be addresses of the same family.");
+        }
+
+        return source == IpFamily.Ipv6 ? "IPV6" : "IPV4";
     }
 
     private bool TryMapRule(JsonObject document, out SnatRule rule)
