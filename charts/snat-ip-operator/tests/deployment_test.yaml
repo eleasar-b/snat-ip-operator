@@ -14,7 +14,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
-          value: ghcr.io/eleasar-b/snat-ip-operator:0.2.0
+          value: ghcr.io/eleasar-b/snat-ip-operator:0.3.0
       - equal:
           path: spec.template.spec.containers[0].imagePullPolicy
           value: IfNotPresent
@@ -68,6 +68,29 @@ tests:
       - equal:
           path: spec.template.metadata.labels.team
           value: platform
+  - it: uses the pod network by default
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.hostNetwork
+      - notExists:
+          path: spec.template.spec.dnsPolicy
+  - it: runs in the host network when hostNetwork is true
+    template: deployment.yaml
+    set:
+      hostNetwork: true
+    asserts:
+      - equal:
+          path: spec.template.spec.hostNetwork
+          value: true
+      - equal:
+          path: spec.template.spec.dnsPolicy
+          value: ClusterFirstWithHostNet
+      - notExists:
+          path: spec.template.spec.containers[0].ports
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
   - it: keeps the restricted security defaults
     template: deployment.yaml
     asserts:

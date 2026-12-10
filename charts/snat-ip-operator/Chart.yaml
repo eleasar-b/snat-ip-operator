@@ -2,8 +2,8 @@ apiVersion: v2
 name: snat-ip-operator
 description: Kubernetes operator that assigns a SNAT IP per namespace and manages the matching firewall SNAT rules.
 type: application
-version: 0.2.0
-appVersion: 0.2.0
+version: 0.3.0
+appVersion: 0.3.0
 home: https://github.com/eleasar-b/snat-ip-operator
 sources:
   - https://github.com/eleasar-b/snat-ip-operator

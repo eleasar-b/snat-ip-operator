@@ -100,7 +100,7 @@ kubectl -n snat-ip-operator create secret docker-registry ghcr-pull \
 
 # From a release
 helm upgrade --install snat-ip-operator oci://ghcr.io/eleasar-b/charts/snat-ip-operator \
-  --version 0.2.0 --namespace snat-ip-operator -f my-values.yaml
+  --version 0.3.0 --namespace snat-ip-operator -f my-values.yaml
 
 # From the repository (PoC cluster silv)
 helm upgrade --install snat-ip-operator charts/snat-ip-operator \
@@ -132,6 +132,7 @@ kubectl get snatalloc team-a -o yaml
 | `policies.allowSystemMasters` | `true` | Also allow `system:masters` to set the SNAT annotation |
 | `crds.install` | `true` | Install the CRDs (kept on `helm uninstall`) |
 | `serviceAccount.create` / `name` / `annotations` | `true` / release name / `{}` | Service account |
+| `hostNetwork` | `false` | Run the operator in the node's network namespace, see [Host network](#host-network) |
 
 `replicaCount`, `resources`, `podSecurityContext`, `securityContext`, `nodeSelector`, `tolerations`, `affinity`, `podAnnotations` and `podLabels` work as usual. All values are validated by `values.schema.json`.
 
@@ -152,6 +153,14 @@ operator:
 ```
 
 For UniFi providers the chart sets `unifi.apiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `unifi.caCertificatePath`, unless the provider sets them itself. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `apiKeyFile`.
+
+### Host network
+
+If the firewall API cannot be reached from pod IPs (for example because the console does not route back to the pod CIDRs), set `hostNetwork: true`. The operator then uses the node's network and IP, and the chart sets `dnsPolicy: ClusterFirstWithHostNet` so cluster DNS keeps working.
+
+- The operator opens no listening ports (no metrics, health or webhook endpoints), so several replicas on the same node do not conflict. Use `affinity` to spread replicas if you want them on different nodes.
+- Pod Security `baseline` and `restricted` forbid `hostNetwork`. Label the release namespace with `pod-security.kubernetes.io/enforce=privileged`; the container keeps its restricted security context (non-root, no capabilities, read-only root filesystem).
+- The firewall sees the node IP as the source, so allow the node IPs on the console.
 
 Also check: the `CiliumPodIPPool` apiVersion (`cilium.io/v2alpha1`) must match your Cilium version; otherwise change it in `Entities/V2Alpha1CiliumPodIpPool.cs`.
 

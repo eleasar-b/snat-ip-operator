@@ -26,6 +26,12 @@ spec:
         {{- end }}
     spec:
       serviceAccountName: {{ include "snat-ip-operator.serviceAccountName" . }}
+      {{- if .Values.hostNetwork }}
+      # Uses the node's network, e.g. when the firewall API is not reachable from pod IPs.
+      # The operator opens no listening ports, so replicas cannot collide on a node.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
       automountServiceAccountToken: true
       {{- with .Values.image.imagePullSecrets }}
       imagePullSecrets:
