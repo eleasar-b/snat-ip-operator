@@ -62,6 +62,12 @@ crds:
 # Leader election: multiple replicas are possible, only one is active at a time.
 replicaCount: 1
 
+# Run the operator in the node's network namespace (sets dnsPolicy ClusterFirstWithHostNet).
+# Workaround when the firewall API cannot be reached from pod IPs. The operator opens no
+# listening ports, so there are no port conflicts on the node. Requires the Pod Security
+# level privileged in the release namespace (hostNetwork is not allowed by baseline/restricted).
+hostNetwork: false
+
 resources:
   requests:
     cpu: 50m

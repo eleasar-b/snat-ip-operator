@@ -175,6 +175,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "hostNetwork": {
+      "type": "boolean",
+      "description": "Run the operator in the node's network namespace."
+    },
     "resources": {
       "type": "object"
     },
