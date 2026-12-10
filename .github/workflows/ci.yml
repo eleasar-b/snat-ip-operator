@@ -26,6 +26,20 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test --solution SnatIpOperator.slnx
+      - name: Generate the CRDs from the entities
+        run: make crds
+      - name: Check that deploy/crds matches the entities
+        run: |
+          if ! git diff --exit-code deploy/crds; then
+            echo "deploy/crds is out of date. Run 'make crds' and 'make chart-crds'." >&2
+            exit 1
+          fi
+      - name: Upload the generated CRDs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-crds
+          path: deploy/crds
 
   chart:
     runs-on: ubuntu-latest

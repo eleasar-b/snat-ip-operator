@@ -6,6 +6,8 @@ HELM ?= helm
 HELM_UNITTEST ?= $(HELM) unittest
 KUBECONFORM ?= kubeconform
 PYTHON ?= python3
+DOTNET ?= dotnet
+GEN_DIR := build/gen
 KUBERNETES_VERSION ?= 1.33.0
 
 KUBECONFORM_FLAGS := -strict -summary \
@@ -15,7 +17,15 @@ KUBECONFORM_FLAGS := -strict -summary \
 	-schema-location '$(SCHEMA_DIR)/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json' \
 	-schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{ .Group }}/{{ .ResourceKind }}_{{ .ResourceAPIVersion }}.json'
 
-.PHONY: chart-crds chart-crds-check chart-lint chart-test chart-schemas chart-validate chart-check
+.PHONY: crds chart-crds chart-crds-check chart-lint chart-test chart-schemas chart-validate chart-check
+
+## Generate the CRDs in deploy/crds from the entities.
+crds:
+	$(DOTNET) tool restore
+	rm -rf $(GEN_DIR)
+	$(DOTNET) kubeops generate operator snat-ip-operator src/SnatIpOperator/SnatIpOperator.csproj --out $(GEN_DIR)
+	cp $(GEN_DIR)/snatippools_ipam_ebyte_ch.yaml deploy/crds/snatippools.yaml
+	cp $(GEN_DIR)/snatipallocations_ipam_ebyte_ch.yaml deploy/crds/snatipallocations.yaml
 
 ## Copy the generated CRDs from deploy/crds into the chart.
 chart-crds:

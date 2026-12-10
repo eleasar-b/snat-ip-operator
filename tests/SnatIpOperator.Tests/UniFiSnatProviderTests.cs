@@ -47,6 +47,48 @@ public sealed class UniFiSnatProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task Creates_ipv4_rules_with_ip_version_ipv4()
+    {
+        await provider.CreateRuleAsync(new SnatRuleSpec(new RuleMarker("silv", "team-a", "uid-a"), "10.62.20.0/26", "General", "10.64.0.5"), token);
+
+        Assert.Equal("IPV4", Assert.Single(api.Posted)["ip_version"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Creates_ipv6_rules_with_ip_version_ipv6()
+    {
+        var marker = new RuleMarker("silv", "team-a", "uid-a");
+
+        var rule = await provider.CreateRuleAsync(new SnatRuleSpec(marker, "fd00:eb00:62:120::/64", "General", "2001:db8:64::5"), token);
+
+        var posted = Assert.Single(api.Posted);
+        Assert.Equal("IPV6", posted["ip_version"]!.GetValue<string>());
+        Assert.Equal("2001:db8:64::5", posted["ip_address"]!.GetValue<string>());
+        Assert.Equal("fd00:eb00:62:120::/64", posted["source_filter"]!["address"]!.GetValue<string>());
+        Assert.Equal(("fd00:eb00:62:120::/64", "2001:db8:64::5"), (rule.SourceCidr, rule.TranslatedIp));
+    }
+
+    [Fact]
+    public async Task Finds_created_rule_when_the_console_rewrites_ipv6_notation()
+    {
+        api.UppercaseAddresses = true;
+        var marker = new RuleMarker("silv", "team-a", "uid-a");
+
+        var rule = await provider.CreateRuleAsync(new SnatRuleSpec(marker, "fd00:eb00:62:120::/64", "General", "2001:db8:64::5"), token);
+
+        Assert.Equal("FD00:EB00:62:120::/64", rule.SourceCidr);
+    }
+
+    [Fact]
+    public async Task Rejects_rules_that_mix_address_families()
+    {
+        var spec = new SnatRuleSpec(new RuleMarker("silv", "team-a", "uid-a"), "fd00:eb00:62:120::/64", "General", "10.64.0.5");
+
+        await Assert.ThrowsAsync<SnatProviderException>(() => provider.CreateRuleAsync(spec, token));
+        Assert.Empty(api.Posted);
+    }
+
+    [Fact]
     public async Task Lists_only_marked_snat_rules()
     {
         await provider.CreateRuleAsync(new SnatRuleSpec(new RuleMarker("silv", "team-a", "uid-a"), "10.62.20.0/26", "General", "10.64.0.5"), token);
@@ -120,6 +162,9 @@ public sealed class UniFiSnatProviderTests : IDisposable
 
         public List<JsonObject> Put { get; } = [];
 
+        /// <summary>Stores addresses in upper case, like a console that rewrites the notation.</summary>
+        public bool UppercaseAddresses { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
@@ -140,6 +185,11 @@ public sealed class UniFiSnatProviderTests : IDisposable
             if (path == nat && request.Method == HttpMethod.Post)
             {
                 body!["_id"] = $"r{++nextId}";
+                if (UppercaseAddresses && body["source_filter"] is JsonObject source)
+                {
+                    source["address"] = source["address"]!.GetValue<string>().ToUpperInvariant();
+                }
+
                 rules.Add(body);
                 Posted.Add(body);
                 return Json(body.ToJsonString());

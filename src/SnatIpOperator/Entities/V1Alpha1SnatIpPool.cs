@@ -6,7 +6,7 @@ using KubeOps.Abstractions.Entities.Attributes;
 namespace SnatIpOperator.Entities;
 
 /// <summary>
-/// Range of SNAT IPs from which the operator assigns one IP per namespace.
+/// Range of SNAT IPs from which the operator assigns one IP per address family and namespace.
 /// </summary>
 [KubernetesEntity(Group = Constants.Group, ApiVersion = "v1alpha1", Kind = "SNATIPPool", PluralName = "snatippools")]
 [EntityScope(EntityScope.Cluster)]
@@ -19,11 +19,11 @@ public sealed class V1Alpha1SnatIpPool : CustomKubernetesEntity<V1Alpha1SnatIpPo
     public sealed class EntitySpec
     {
         [Required]
-        [Description("IPv4 CIDRs from which SNAT IPs are allocated.")]
+        [Description("IPv4 and/or IPv6 CIDRs from which SNAT IPs are allocated. Each namespace gets one IP per address family present.")]
         [Items(minItems: 1)]
         public List<string> Cidrs { get; set; } = [];
 
-        [Description("Individual IPs within the CIDRs that are never allocated.")]
+        [Description("Individual IPv4 or IPv6 addresses within the CIDRs that are never allocated.")]
         public List<string> Reserved { get; set; } = [];
 
         [Required]
@@ -48,6 +48,7 @@ public sealed class V1Alpha1SnatIpPool : CustomKubernetesEntity<V1Alpha1SnatIpPo
 
     public sealed class EntityStatus
     {
+        /// <summary>Number of namespaces the pool can serve: the smallest capacity of its address families.</summary>
         public int Capacity { get; set; }
 
         public int Allocated { get; set; }

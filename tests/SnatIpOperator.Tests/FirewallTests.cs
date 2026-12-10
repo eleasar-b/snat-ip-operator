@@ -38,9 +38,42 @@ public class SnatRuleSynchronizerTests
     private readonly CancellationToken token = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Translates_each_address_family_to_its_own_ip()
+    {
+        var desired = new SnatRuleSynchronizer.DesiredAllocation(
+            TeamA,
+            [
+                new SnatRuleSynchronizer.DesiredSource("10.62.20.0/26", "10.64.0.5"),
+                new SnatRuleSynchronizer.DesiredSource("fd00:eb00:62:120::/64", "2001:db8:64::5"),
+            ],
+            ["General"]);
+
+        var result = await SnatRuleSynchronizer.SyncAllocationAsync(provider, desired, token);
+
+        Assert.Equal(2, result.Created);
+        Assert.Equal(
+            [("10.62.20.0/26", "10.64.0.5"), ("fd00:eb00:62:120::/64", "2001:db8:64::5")],
+            provider.AllRules.Select(r => (r.SourceCidr, r.TranslatedIp)).Order());
+    }
+
+    [Fact]
+    public async Task Treats_differently_written_ipv6_addresses_as_equal()
+    {
+        provider.Seed(new SnatRule("x1", TeamA, "FD00:EB00:0062:0120:0000:0000:0000:0000/64", "General", "2001:DB8:64:0::5", true));
+
+        var result = await SnatRuleSynchronizer.SyncAllocationAsync(
+            provider,
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("2001:db8:64::5", ["fd00:eb00:62:120::/64"]), ["General"]),
+            token);
+
+        Assert.Equal((0, 0, 0), (result.Created, result.Updated, result.Deleted));
+        Assert.Equal("x1", Assert.Single(provider.AllRules).Id);
+    }
+
+    [Fact]
     public async Task Creates_one_rule_per_source_and_target()
     {
-        var desired = new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26", "10.62.21.0/26"], ["General", "Sensitive"], "10.64.0.5");
+        var desired = new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26", "10.62.21.0/26"]), ["General", "Sensitive"]);
 
         var result = await SnatRuleSynchronizer.SyncAllocationAsync(provider, desired, token);
 
@@ -52,7 +85,7 @@ public class SnatRuleSynchronizerTests
     [Fact]
     public async Task Is_idempotent()
     {
-        var desired = new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26"], ["General"], "10.64.0.5");
+        var desired = new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26"]), ["General"]);
         await SnatRuleSynchronizer.SyncAllocationAsync(provider, desired, token);
 
         var second = await SnatRuleSynchronizer.SyncAllocationAsync(provider, desired, token);
@@ -66,12 +99,12 @@ public class SnatRuleSynchronizerTests
     {
         await SnatRuleSynchronizer.SyncAllocationAsync(
             provider,
-            new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26"], ["General", "Sensitive"], "10.64.0.5"),
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26"]), ["General", "Sensitive"]),
             token);
 
         var result = await SnatRuleSynchronizer.SyncAllocationAsync(
             provider,
-            new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.30.0/26"], ["General"], "10.64.0.5"),
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.30.0/26"]), ["General"]),
             token);
 
         Assert.Equal((1, 0, 2), (result.Created, result.Updated, result.Deleted));
@@ -86,7 +119,7 @@ public class SnatRuleSynchronizerTests
 
         var result = await SnatRuleSynchronizer.SyncAllocationAsync(
             provider,
-            new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26"], ["General"], "10.64.0.5"),
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26"]), ["General"]),
             token);
 
         Assert.Equal(1, result.Updated);
@@ -103,7 +136,7 @@ public class SnatRuleSynchronizerTests
 
         var result = await SnatRuleSynchronizer.SyncAllocationAsync(
             provider,
-            new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26"], ["General"], "10.64.0.5"),
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26"]), ["General"]),
             token);
 
         Assert.Equal(1, result.Deleted);
@@ -117,7 +150,7 @@ public class SnatRuleSynchronizerTests
 
         await SnatRuleSynchronizer.SyncAllocationAsync(
             provider,
-            new SnatRuleSynchronizer.DesiredAllocation(TeamA, ["10.62.20.0/26"], ["General"], "10.64.0.5"),
+            new SnatRuleSynchronizer.DesiredAllocation(TeamA, Sources("10.64.0.5", ["10.62.20.0/26"]), ["General"]),
             token);
         await SnatRuleSynchronizer.DeleteAllocationRulesAsync(provider, TeamA, token);
 
@@ -136,6 +169,11 @@ public class SnatRuleSynchronizerTests
 
         Assert.Equal(1, deleted);
         Assert.Equal(["a1", "p1"], provider.AllRules.Select(r => r.Id).Order());
+    }
+
+    private static List<SnatRuleSynchronizer.DesiredSource> Sources(string translatedIp, IEnumerable<string> sourceCidrs)
+    {
+        return sourceCidrs.Select(cidr => new SnatRuleSynchronizer.DesiredSource(cidr, translatedIp)).ToList();
     }
 }
 

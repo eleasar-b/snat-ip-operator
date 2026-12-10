@@ -1,9 +1,10 @@
 {{- if .Values.policies.enabled }}
-# CiliumPodIPPools with the SNAT annotation are IPv4-only.
+# CiliumPodIPPools with the SNAT annotation need pod CIDRs (IPv4, IPv6 or both).
+# Each address family is translated to the SNAT address of the same family.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: snat-podippool-ipv4-only
+  name: snat-podippool-cidrs
   labels:
     {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
@@ -25,19 +26,19 @@ spec:
         has(object.metadata.annotations) &&
         'ipam.ebyte.ch/snat-ip-pool' in object.metadata.annotations
   validations:
-    - expression: "!has(object.spec.ipv6)"
-      message: CiliumPodIPPools with the SNAT annotation must not define spec.ipv6
-    - expression: has(object.spec.ipv4) && size(object.spec.ipv4.cidrs) > 0
-      message: CiliumPodIPPools with the SNAT annotation require spec.ipv4.cidrs
+    - expression: >-
+        (has(object.spec.ipv4) && has(object.spec.ipv4.cidrs) && size(object.spec.ipv4.cidrs) > 0) ||
+        (has(object.spec.ipv6) && has(object.spec.ipv6.cidrs) && size(object.spec.ipv6.cidrs) > 0)
+      message: CiliumPodIPPools with the SNAT annotation require spec.ipv4.cidrs or spec.ipv6.cidrs
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: snat-podippool-ipv4-only
+  name: snat-podippool-cidrs
   labels:
     {{- include "snat-ip-operator.labels" . | nindent 4 }}
 spec:
-  policyName: snat-podippool-ipv4-only
+  policyName: snat-podippool-cidrs
   validationActions:
     - Deny
 {{- end }}

@@ -7,9 +7,9 @@ Specification: Claude doc "Spec: SNAT-IP-Operator (ipam.ebyte.ch)".
 ## How it works
 
 1. The portal creates a `CiliumPodIPPool` (name = namespace) with the annotation `ipam.ebyte.ch/snat-ip-pool: <SNATIPPool>`, then the namespace with `ipam.cilium.io/ip-pool: <namespace>`.
-2. The operator adds a finalizer to the pool, allocates the lowest free IP from the `SNATIPPool` and creates a `SNATIPAllocation`.
-3. It creates one SNAT rule per combination of pod CIDR and target (`SNATIPPool.spec.targets`). The rule description `k8s-snat:<cluster>:<namespace>:<uid>` marks the rule as managed.
-4. When the pool is deleted or the annotation is removed, it deletes the rules, quarantines the IP (default 30 days) and removes the allocation.
+2. The operator adds a finalizer to the pool, allocates the lowest free IP of every address family of the `SNATIPPool` and creates a `SNATIPAllocation` (`spec.ip` for IPv4, `spec.ipv6` for IPv6).
+3. It creates one SNAT rule per combination of pod CIDR and target (`SNATIPPool.spec.targets`). IPv4 pod CIDRs are translated to the IPv4 SNAT address, IPv6 pod CIDRs to the IPv6 SNAT address. The rule description `k8s-snat:<cluster>:<namespace>:<uid>` marks the rule as managed.
+4. When the pool is deleted or the annotation is removed, it deletes the rules, quarantines the IPs (default 30 days) and removes the allocation.
 5. Every 5 minutes it reconciles rules (drift), deletes orphaned rules of its own cluster and releases expired quarantine entries.
 
 The operator never touches rules without a marker or rules of other clusters.
@@ -27,6 +27,38 @@ kubectl get snatpool
 kubectl get snatalloc
 ```
 
+### Dual-stack
+
+`SNATIPPool.spec.cidrs` and `spec.reserved` accept IPv4 and IPv6 entries. The address families present in the pool decide what a namespace gets:
+
+| `spec.cidrs` | `SNATIPAllocation` | Translated pod CIDRs |
+| --- | --- | --- |
+| IPv4 only | `spec.ip` | `CiliumPodIPPool.spec.ipv4.cidrs` |
+| IPv6 only | `spec.ipv6` | `CiliumPodIPPool.spec.ipv6.cidrs` |
+| IPv4 and IPv6 | `spec.ip` and `spec.ipv6` | both |
+
+```yaml
+apiVersion: ipam.ebyte.ch/v1alpha1
+kind: SNATIPPool
+metadata:
+  name: general
+spec:
+  cidrs:
+    - 10.64.0.0/24
+    - 2001:db8:64::/120
+  reserved:
+    - 10.64.0.1
+  targets:
+    - General
+  providerRef: unifi-silv
+```
+
+- IPv4: the network and broadcast addresses are skipped for prefixes shorter than /31. IPv6: the subnet-router anycast address (all host bits zero) is skipped for prefixes shorter than /127.
+- `status.capacity` is the number of namespaces the pool can serve, i.e. the smallest capacity of its address families (capped at 2147483647). The `PoolExhausted` condition lists the free addresses per family.
+- Adding IPv6 CIDRs to an existing IPv4 pool gives every existing allocation an IPv6 address on its next reconcile (and vice versa). Addresses that are set are immutable.
+- Pod CIDRs of a family the allocation has no address for are not translated. The `Ready` condition of the allocation says so.
+- A `CiliumPodIPPool` with the SNAT annotation needs `spec.ipv4.cidrs`, `spec.ipv6.cidrs` or both (ValidatingAdmissionPolicy `snat-podippool-cidrs`, which replaces `snat-podippool-ipv4-only`).
+
 ## Firewall providers
 
 | Type | Purpose |
@@ -34,7 +66,7 @@ kubectl get snatalloc
 | `UniFi` | Private v2 API of the UniFi console (`/proxy/network/v2/api/site/{site}/nat`), API key authentication. The official Integration API does not support NAT rules. |
 | `InMemory` | Dry run without a firewall. Rules only live in memory. |
 
-For UniFi, `targets` are the **names** of the networks the traffic goes to. UniFi binds SNAT rules to an outbound network (`out_interface`).
+For UniFi, `targets` are the **names** of the networks the traffic goes to. UniFi binds SNAT rules to an outbound network (`out_interface`). A UniFi SNAT rule covers one address family (`ip_version` `IPV4` or `IPV6`), so a dual-stack namespace gets one rule per pod CIDR and target in each family. Addresses are compared in canonical form, so a console that rewrites IPv6 notation causes no drift.
 
 ## UniFi API spike
 
@@ -140,11 +172,9 @@ done
 ```sh
 dotnet test --solution SnatIpOperator.slnx
 
-# Regenerate CRDs after changing the entities
-dotnet tool restore
-dotnet kubeops generate operator snat-ip-operator src/SnatIpOperator/SnatIpOperator.csproj --out /tmp/gen
-cp /tmp/gen/snatippools_ipam_ebyte_ch.yaml deploy/crds/snatippools.yaml
-cp /tmp/gen/snatipallocations_ipam_ebyte_ch.yaml deploy/crds/snatipallocations.yaml
+# Regenerate deploy/crds after changing the entities (CI fails if they differ and uploads
+# the generated CRDs as the artifact "generated-crds")
+make crds
 
 # Copy the CRDs into the chart (CI fails if they differ)
 make chart-crds
@@ -161,3 +191,4 @@ Conventions: see `CLAUDE.md` (English only, Allman braces).
 - Single active instance (leader election); allocation is serialized by a process-wide lock.
 - If a `SNATIPPool` is deleted while allocations still reference it, their rules remain until another pool using the same provider runs the orphan cleanup.
 - Destinations in the same VLAN as the node are reached without the gateway; that traffic is not translated.
+- Removing an address family from a `SNATIPPool` does not release the addresses of that family that are already allocated; their rules stay in place. Recreate the allocations (remove and set the annotation again) to release them.
