@@ -63,14 +63,44 @@ Prints "true" if a UniFi CA certificate source is configured.
 {{- if or $ca.existingSecret $ca.existingConfigMap }}true{{ end }}
 {{- end }}
 
+{{- define "snat-ip-operator.vyosSecretDir" -}}
+/var/run/secrets/vyos
+{{- end }}
+
+{{- define "snat-ip-operator.vyosCaCertificateDir" -}}
+/var/run/secrets/vyos-ca
+{{- end }}
+
+{{/*
+Prints "true" if a VyOS CA certificate source is configured.
+*/}}
+{{- define "snat-ip-operator.vyosCaCertificateEnabled" -}}
+{{- $ca := .Values.vyos.caCertificate }}
+{{- if and $ca.existingSecret $ca.existingConfigMap }}
+{{- fail "vyos.caCertificate: set either existingSecret or existingConfigMap, not both" }}
+{{- end }}
+{{- if or $ca.existingSecret $ca.existingConfigMap }}true{{ end }}
+{{- end }}
+
+{{/*
+Prints "true" if at least one provider has the type VyOS.
+*/}}
+{{- define "snat-ip-operator.vyosEnabled" -}}
+{{- range $name, $provider := .Values.operator.providers }}
+{{- if and $provider (eq (lower (toString $provider.type)) "vyos") }}true{{ end }}
+{{- end }}
+{{- end }}
+
 {{/*
 Content of appsettings.json. The provider values are camelCase and are mapped to the
-PascalCase properties of SnatOperator.Providers. UniFi providers get apiKeyFile and
-caCertificatePath from the unifi values unless they set them explicitly.
+PascalCase properties of SnatOperator.Providers. UniFi and VyOS providers get apiKeyFile
+and caCertificatePath from the unifi or vyos values unless they set them explicitly.
 */}}
 {{- define "snat-ip-operator.appsettings" -}}
 {{- $clusterName := required "operator.clusterName is required" .Values.operator.clusterName }}
 {{- $caEnabled := include "snat-ip-operator.caCertificateEnabled" . }}
+{{- $vyosCaEnabled := include "snat-ip-operator.vyosCaCertificateEnabled" . }}
+{{- $vyosKeys := dict "baseUrl" "BaseUrl" "apiKeyFile" "ApiKeyFile" "caCertificatePath" "CaCertificatePath" "insecureSkipTlsVerify" "InsecureSkipTlsVerify" "timeout" "Timeout" "ruleNumberFrom" "RuleNumberFrom" "ruleNumberTo" "RuleNumberTo" "saveConfig" "SaveConfig" }}
 {{- $unifiKeys := dict "baseUrl" "BaseUrl" "site" "Site" "apiKeyFile" "ApiKeyFile" "caCertificatePath" "CaCertificatePath" "insecureSkipTlsVerify" "InsecureSkipTlsVerify" "timeout" "Timeout" }}
 {{- $providers := dict }}
 {{- range $name, $provider := .Values.operator.providers }}
@@ -91,6 +121,22 @@ caCertificatePath from the unifi values unless they set them explicitly.
 {{- $_ := set $u "CaCertificatePath" (printf "%s/%s" (include "snat-ip-operator.caCertificateDir" $) $.Values.unifi.caCertificate.key) }}
 {{- end }}
 {{- $_ := set $p "UniFi" $u }}
+{{- end }}
+{{- if eq (lower (toString $provider.type)) "vyos" }}
+{{- $values := default dict $provider.vyos }}
+{{- $v := dict }}
+{{- range $key, $property := $vyosKeys }}
+{{- if hasKey $values $key }}
+{{- $_ := set $v $property (get $values $key) }}
+{{- end }}
+{{- end }}
+{{- if not $v.ApiKeyFile }}
+{{- $_ := set $v "ApiKeyFile" (printf "%s/%s" (include "snat-ip-operator.vyosSecretDir" $) $.Values.vyos.secretKey) }}
+{{- end }}
+{{- if and $vyosCaEnabled (not $v.CaCertificatePath) }}
+{{- $_ := set $v "CaCertificatePath" (printf "%s/%s" (include "snat-ip-operator.vyosCaCertificateDir" $) $.Values.vyos.caCertificate.key) }}
+{{- end }}
+{{- $_ := set $p "VyOS" $v }}
 {{- end }}
 {{- $_ := set $providers $name $p }}
 {{- end }}

@@ -27,7 +27,7 @@ public sealed class V1Alpha1SnatIpPool : CustomKubernetesEntity<V1Alpha1SnatIpPo
         public List<string> Reserved { get; set; } = [];
 
         [Required]
-        [Description("Provider-specific targets of the SNAT rules. For UniFi: names of the outbound networks.")]
+        [Description("Provider-specific targets of the SNAT rules. For UniFi: names of the outbound networks. For VyOS: outbound interface names, or group:<name> for an interface group (IPv4 only).")]
         [Items(minItems: 1)]
         public List<string> Targets { get; set; } = [];
 

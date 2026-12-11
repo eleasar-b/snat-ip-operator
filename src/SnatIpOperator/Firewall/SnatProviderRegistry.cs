@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using SnatIpOperator.Configuration;
 using SnatIpOperator.Firewall.Fake;
 using SnatIpOperator.Firewall.UniFi;
+using SnatIpOperator.Firewall.VyOS;
 
 namespace SnatIpOperator.Firewall;
 
@@ -53,6 +54,7 @@ public sealed class SnatProviderRegistry(IOptions<SnatOperatorOptions> options, 
         return config.Type.ToUpperInvariant() switch
         {
             "UNIFI" => new UniFiSnatProvider(name, config.UniFi, loggerFactory.CreateLogger<UniFiSnatProvider>()),
+            "VYOS" => new VyOSSnatProvider(name, config.VyOS, loggerFactory.CreateLogger<VyOSSnatProvider>()),
             "INMEMORY" => new InMemorySnatProvider(),
             _ => throw new InvalidOperationException($"Unknown provider type '{config.Type}' for '{name}'."),
         };

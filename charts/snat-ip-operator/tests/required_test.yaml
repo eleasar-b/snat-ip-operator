@@ -43,6 +43,31 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: baseUrl
+  - it: rejects a VyOS provider without baseUrl
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      operator.providers:
+        broken:
+          type: VyOS
+          vyos:
+            ruleNumberFrom: 5000
+    asserts:
+      - failedTemplate:
+          errorPattern: baseUrl
+  - it: rejects a VyOS rule number outside 1-999999
+    template: configmap.yaml
+    set:
+      operator.clusterName: test
+      operator.providers:
+        broken:
+          type: VyOS
+          vyos:
+            baseUrl: https://10.0.0.2
+            ruleNumberFrom: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: ruleNumberFrom
   - it: rejects an unknown provider type
     template: configmap.yaml
     set:

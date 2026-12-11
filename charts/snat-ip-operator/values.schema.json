@@ -6,6 +6,7 @@
     "image",
     "operator",
     "unifi",
+    "vyos",
     "policies",
     "crds",
     "serviceAccount"
@@ -82,6 +83,54 @@
       }
     },
     "unifi": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "existingSecret",
+        "secretKey"
+      ],
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "minLength": 1
+        },
+        "secretKey": {
+          "type": "string",
+          "minLength": 1
+        },
+        "caCertificate": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "existingSecret": {
+              "type": "string"
+            },
+            "existingConfigMap": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "not": {
+            "required": [
+              "existingSecret",
+              "existingConfigMap"
+            ],
+            "properties": {
+              "existingSecret": {
+                "minLength": 1
+              },
+              "existingConfigMap": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "vyos": {
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -246,6 +295,7 @@
           "type": "string",
           "enum": [
             "UniFi",
+            "VyOS",
             "InMemory"
           ]
         },
@@ -274,27 +324,87 @@
               "type": "string"
             }
           }
-        }
-      },
-      "if": {
-        "properties": {
-          "type": {
-            "const": "UniFi"
+        },
+        "vyos": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "baseUrl": {
+              "type": "string",
+              "pattern": "^https?://"
+            },
+            "apiKeyFile": {
+              "type": "string"
+            },
+            "caCertificatePath": {
+              "type": "string"
+            },
+            "insecureSkipTlsVerify": {
+              "type": "boolean"
+            },
+            "timeout": {
+              "type": "string"
+            },
+            "ruleNumberFrom": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            },
+            "ruleNumberTo": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999
+            },
+            "saveConfig": {
+              "type": "boolean"
+            }
           }
         }
       },
-      "then": {
-        "required": [
-          "unifi"
-        ],
-        "properties": {
-          "unifi": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "UniFi"
+              }
+            }
+          },
+          "then": {
             "required": [
-              "baseUrl"
-            ]
+              "unifi"
+            ],
+            "properties": {
+              "unifi": {
+                "required": [
+                  "baseUrl"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "VyOS"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "vyos"
+            ],
+            "properties": {
+              "vyos": {
+                "required": [
+                  "baseUrl"
+                ]
+              }
+            }
           }
         }
-      }
+      ]
     }
   }
 }

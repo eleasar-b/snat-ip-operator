@@ -18,10 +18,13 @@ operator:
   resyncInterval: "00:05:00"
   # Firewall providers, referenced by SNATIPPool.spec.providerRef.
   # Rendered into SnatOperator.Providers in appsettings.json (keys mapped to PascalCase).
-  # Provider settings: type (UniFi or InMemory) and, for UniFi, unifi.baseUrl, unifi.site,
-  # unifi.apiKeyFile, unifi.caCertificatePath, unifi.insecureSkipTlsVerify, unifi.timeout.
-  # unifi.apiKeyFile and unifi.caCertificatePath are filled in from the unifi section
-  # below unless they are set explicitly.
+  # Provider settings: type (UniFi, VyOS or InMemory) and
+  # - for UniFi: unifi.baseUrl, unifi.site, unifi.apiKeyFile, unifi.caCertificatePath,
+  #   unifi.insecureSkipTlsVerify, unifi.timeout
+  # - for VyOS: vyos.baseUrl, vyos.ruleNumberFrom, vyos.ruleNumberTo, vyos.saveConfig,
+  #   vyos.apiKeyFile, vyos.caCertificatePath, vyos.insecureSkipTlsVerify, vyos.timeout
+  # apiKeyFile and caCertificatePath are filled in from the unifi or vyos section below
+  # unless they are set explicitly.
   providers: {}
   # providers:
   #   unifi-example:
@@ -30,6 +33,14 @@ operator:
   #       baseUrl: https://10.0.0.1
   #       site: default
   #       insecureSkipTlsVerify: false
+  #   vyos-example:
+  #     type: VyOS
+  #     vyos:
+  #       baseUrl: https://10.0.0.2
+  #       # Rule numbers reserved for the operator in nat/nat66 source rules (default 5000-5999).
+  #       # Nobody else may use them, and they must come before any general masquerade rule.
+  #       ruleNumberFrom: 5000
+  #       ruleNumberTo: 5999
   #   dry-run:
   #     type: InMemory
 
@@ -39,6 +50,19 @@ unifi:
   # Key of the API key in existingSecret.
   secretKey: api-key
   # Optional CA used to validate the UniFi console certificate (PEM).
+  # Set either existingSecret or existingConfigMap, not both.
+  caCertificate:
+    existingSecret: ""
+    existingConfigMap: ""
+    key: ca.crt
+
+vyos:
+  # Existing secret holding the VyOS API key. Mounted at /var/run/secrets/vyos (optional mount)
+  # when at least one provider has the type VyOS.
+  existingSecret: snat-ip-operator-vyos
+  # Key of the API key in existingSecret.
+  secretKey: api-key
+  # Optional CA used to validate the VyOS certificate (PEM).
   # Set either existingSecret or existingConfigMap, not both.
   caCertificate:
     existingSecret: ""
