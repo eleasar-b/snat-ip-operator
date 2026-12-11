@@ -138,3 +138,89 @@ tests:
       - matchRegex:
           path: data["appsettings.json"]
           pattern: '"InsecureSkipTlsVerify": false'
+  - it: renders VyOS providers with the reserved rule number range
+    template: configmap.yaml
+    set:
+      operator.providers:
+        vyos-a:
+          type: VyOS
+          vyos:
+            baseUrl: https://10.0.0.2
+            ruleNumberFrom: 7000
+            ruleNumberTo: 7499
+            saveConfig: false
+            timeout: "00:02:00"
+    asserts:
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"vyos-a": \{\s*"Type": "VyOS",\s*"VyOS": \{\s*"ApiKeyFile": "/var/run/secrets/vyos/api-key",\s*"BaseUrl": "https://10.0.0.2",\s*"RuleNumberFrom": 7000,\s*"RuleNumberTo": 7499,\s*"SaveConfig": false,\s*"Timeout": "00:02:00"\s*\}'
+  - it: adds the VyOS CA certificate path to VyOS providers only
+    template: configmap.yaml
+    set:
+      operator.providers:
+        vyos-a:
+          type: VyOS
+          vyos:
+            baseUrl: https://10.0.0.2
+        unifi-a:
+          type: UniFi
+          unifi:
+            baseUrl: https://10.0.0.1
+      vyos.secretKey: token
+      vyos.caCertificate.existingConfigMap: vyos-ca
+    asserts:
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"CaCertificatePath": "/var/run/secrets/vyos-ca/ca.crt"'
+      - matchRegex:
+          path: data["appsettings.json"]
+          pattern: '"ApiKeyFile": "/var/run/secrets/vyos/token"'
+      - notMatchRegex:
+          path: data["appsettings.json"]
+          pattern: '"UniFi": \{[^}]*vyos-ca'
+  - it: mounts the VyOS secret when a VyOS provider exists
+    template: deployment.yaml
+    set:
+      operator.providers:
+        vyos-a:
+          type: VyOS
+          vyos:
+            baseUrl: https://10.0.0.2
+      vyos.caCertificate.existingSecret: vyos-ca
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: vyos
+            secret:
+              secretName: snat-ip-operator-vyos
+              optional: true
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: vyos
+            mountPath: /var/run/secrets/vyos
+            readOnly: true
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: vyos-ca
+            secret:
+              secretName: vyos-ca
+              items:
+                - key: ca.crt
+                  path: ca.crt
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content:
+            name: vyos-ca
+            mountPath: /var/run/secrets/vyos-ca
+            readOnly: true
+  - it: does not mount the VyOS secret without a VyOS provider
+    template: deployment.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          any: true
+          content:
+            name: vyos

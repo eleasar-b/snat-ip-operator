@@ -72,6 +72,16 @@ spec:
               mountPath: {{ include "snat-ip-operator.caCertificateDir" . }}
               readOnly: true
             {{- end }}
+            {{- if include "snat-ip-operator.vyosEnabled" . }}
+            - name: vyos
+              mountPath: {{ include "snat-ip-operator.vyosSecretDir" . }}
+              readOnly: true
+            {{- end }}
+            {{- if include "snat-ip-operator.vyosCaCertificateEnabled" . }}
+            - name: vyos-ca
+              mountPath: {{ include "snat-ip-operator.vyosCaCertificateDir" . }}
+              readOnly: true
+            {{- end }}
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -92,6 +102,29 @@ spec:
                 path: {{ .key }}
         {{- else if .existingConfigMap }}
         - name: unifi-ca
+          configMap:
+            name: {{ .existingConfigMap }}
+            items:
+              - key: {{ .key }}
+                path: {{ .key }}
+        {{- end }}
+        {{- end }}
+        {{- if include "snat-ip-operator.vyosEnabled" . }}
+        - name: vyos
+          secret:
+            secretName: {{ required "vyos.existingSecret is required" .Values.vyos.existingSecret }}
+            optional: true
+        {{- end }}
+        {{- with .Values.vyos.caCertificate }}
+        {{- if .existingSecret }}
+        - name: vyos-ca
+          secret:
+            secretName: {{ .existingSecret }}
+            items:
+              - key: {{ .key }}
+                path: {{ .key }}
+        {{- else if .existingConfigMap }}
+        - name: vyos-ca
           configMap:
             name: {{ .existingConfigMap }}
             items:

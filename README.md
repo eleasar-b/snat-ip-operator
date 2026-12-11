@@ -64,9 +64,33 @@ spec:
 | Type | Purpose |
 | --- | --- |
 | `UniFi` | Private v2 API of the UniFi console (`/proxy/network/v2/api/site/{site}/nat`), API key authentication. The official Integration API does not support NAT rules. |
+| `VyOS` | VyOS HTTP API (`service https api`: `/retrieve`, `/configure`, `/config-file`), API key authentication. |
 | `InMemory` | Dry run without a firewall. Rules only live in memory. |
 
 For UniFi, `targets` are the **names** of the networks the traffic goes to. UniFi binds SNAT rules to an outbound network (`out_interface`). A UniFi SNAT rule covers one address family (`ip_version` `IPV4` or `IPV6`), so a dual-stack namespace gets one rule per pod CIDR and target in each family. Addresses are compared in canonical form, so a console that rewrites IPv6 notation causes no drift.
+
+### VyOS
+
+VyOS rules have no object IDs, so the rule number is the ID (`nat:5000` for IPv4 in `nat source rule`, `nat66:5000` for IPv6 in `nat66 source rule`). Ownership works as for UniFi: only rules with the operator marker in their `description` are listed, changed or deleted, so no state is kept outside the firewall.
+
+- **Reserved range:** new rules get the lowest free number in `vyos.ruleNumberFrom`..`vyos.ruleNumberTo` (default 5000-5999). Numbers used by any rule, managed or not, are skipped. Nobody else may create rules in that range: between reading the configuration and committing, a manually created rule with the same number would be merged with the operator's rule. The operator refuses to change or delete a rule without its marker.
+- **Order:** VyOS evaluates source NAT rules by number, so the range must come before any general masquerade rule.
+- **Several clusters on one router:** give each cluster its own range.
+- **Targets** are outbound interface names (`eth0`, `bond0.20`), or `group:<name>` for an interface group. `nat66` supports interface names only.
+- **Transactions:** a create, an update (delete and set of the whole rule) and a delete are each one `/configure` request, which VyOS commits as one transaction. Afterwards the operator saves the configuration (`/config-file` `save`) so the rules survive a reboot. Set `vyos.saveConfig: false` to persist manually.
+- **IPv6:** `nat66 source rule N translation address` takes a single address, so dual-stack works like UniFi: one rule per pod CIDR and target in each family.
+- Commit-confirm is not used: its default action on timeout is a reboot.
+- Rule numbers outside the range that carry a marker (e.g. after the range was changed) are still managed and cleaned up.
+
+Enable the API on the router:
+
+```
+set service https api keys id snat-ip-operator key '<api-key>'
+commit
+save
+```
+
+Current rolling and Stream releases also need `set service https api rest`; VyOS 1.4 and 1.5 do not have that node. The provider needs VyOS 1.4 or newer (`outbound-interface name` syntax).
 
 ## UniFi API spike
 
@@ -93,6 +117,9 @@ kubectl label namespace snat-ip-operator pod-security.kubernetes.io/enforce=rest
 
 # UniFi API key (secret name and key: unifi.existingSecret / unifi.secretKey)
 kubectl -n snat-ip-operator create secret generic snat-ip-operator-unifi --from-literal=api-key='...'
+
+# VyOS API key, only for VyOS providers (vyos.existingSecret / vyos.secretKey)
+kubectl -n snat-ip-operator create secret generic snat-ip-operator-vyos --from-literal=api-key='...'
 
 # Image pull secret: the image ghcr.io/eleasar-b/snat-ip-operator is private
 kubectl -n snat-ip-operator create secret docker-registry ghcr-pull \
@@ -127,6 +154,10 @@ kubectl get snatalloc team-a -o yaml
 | `unifi.secretKey` | `api-key` | Key of the API key in that secret |
 | `unifi.caCertificate.existingSecret` / `existingConfigMap` | empty | Optional CA (PEM) for the console certificate, mounted at `/var/run/secrets/unifi-ca` |
 | `unifi.caCertificate.key` | `ca.crt` | Key of the CA certificate |
+| `vyos.existingSecret` | `snat-ip-operator-vyos` | Secret with the VyOS API key, mounted at `/var/run/secrets/vyos` if a VyOS provider exists |
+| `vyos.secretKey` | `api-key` | Key of the API key in that secret |
+| `vyos.caCertificate.existingSecret` / `existingConfigMap` | empty | Optional CA (PEM) for the router certificate, mounted at `/var/run/secrets/vyos-ca` |
+| `vyos.caCertificate.key` | `ca.crt` | Key of the CA certificate |
 | `policies.enabled` | `true` | Install the ValidatingAdmissionPolicies |
 | `policies.portalServiceAccounts` | `paas-portal/paas-portal` | Service accounts (`namespace`, `name`) allowed to set the SNAT annotation |
 | `policies.allowSystemMasters` | `true` | Also allow `system:masters` to set the SNAT annotation |
@@ -148,11 +179,19 @@ operator:
         site: default
         insecureSkipTlsVerify: false
         # apiKeyFile, caCertificatePath and timeout (TimeSpan) are optional
+    vyos-lab:
+      type: VyOS
+      vyos:
+        baseUrl: https://10.60.0.2
+        ruleNumberFrom: 5000   # reserved range, default 5000-5999
+        ruleNumberTo: 5999
+        saveConfig: true       # default
+        # apiKeyFile, caCertificatePath, insecureSkipTlsVerify and timeout (default 00:01:00) are optional
     dry-run:
       type: InMemory
 ```
 
-For UniFi providers the chart sets `unifi.apiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `unifi.caCertificatePath`, unless the provider sets them itself. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `apiKeyFile`.
+For UniFi providers the chart sets `unifi.apiKeyFile` to `/var/run/secrets/unifi/<unifi.secretKey>` and, if a CA is configured, `unifi.caCertificatePath`, unless the provider sets them itself. VyOS providers get `vyos.apiKeyFile` and `vyos.caCertificatePath` the same way from the `vyos` values. The whole secret is mounted, so several UniFi providers can use different keys of the same secret via `apiKeyFile`.
 
 ### Host network
 
@@ -197,6 +236,7 @@ Conventions: see `CLAUDE.md` (English only, Allman braces).
 ## Known limitations (PoC)
 
 - The UniFi implementation is based on open-source clients of the v2 API and has not yet been tested against a real console (see spike).
+- The VyOS implementation follows the documented HTTP API and the vyos-1x sources and has not yet been tested against a real router.
 - Single active instance (leader election); allocation is serialized by a process-wide lock.
 - If a `SNATIPPool` is deleted while allocations still reference it, their rules remain until another pool using the same provider runs the orphan cleanup.
 - Destinations in the same VLAN as the node are reached without the gateway; that traffic is not translated.

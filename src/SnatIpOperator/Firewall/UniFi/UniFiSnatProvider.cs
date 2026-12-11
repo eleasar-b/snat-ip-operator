@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Net.Security;
-using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -34,7 +32,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
     private Dictionary<string, string> networkNamesById = new(StringComparer.Ordinal);
 
     public UniFiSnatProvider(string name, UniFiOptions options, ILogger<UniFiSnatProvider> logger)
-        : this(name, options, logger, CreateHandler(options))
+        : this(name, options, logger, FirewallHttp.CreateHandler(options?.CaCertificatePath, options?.InsecureSkipTlsVerify ?? false))
     {
     }
 
@@ -50,7 +48,7 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
             BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/"),
             Timeout = options.Timeout,
         };
-        http.DefaultRequestHeaders.Add("X-API-KEY", ReadApiKey(options));
+        http.DefaultRequestHeaders.Add("X-API-KEY", FirewallHttp.ReadApiKey(options.ApiKeyFile));
         http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     }
 
@@ -313,90 +311,5 @@ public sealed class UniFiSnatProvider : ISnatProvider, IDisposable
         }
 
         throw new SnatProviderException($"{name}: failed to {action}: HTTP {(int)response.StatusCode} {body}");
-    }
-
-    private static string ReadApiKey(UniFiOptions options)
-    {
-        if (string.IsNullOrWhiteSpace(options.ApiKeyFile) || !File.Exists(options.ApiKeyFile))
-        {
-            throw new InvalidOperationException($"API key file '{options.ApiKeyFile}' is missing.");
-        }
-
-        return File.ReadAllText(options.ApiKeyFile).Trim();
-    }
-
-    private static SocketsHttpHandler CreateHandler(UniFiOptions options)
-    {
-        var handler = new SocketsHttpHandler();
-        if (options.InsecureSkipTlsVerify)
-        {
-            // Opt-in only, for first tests against a self-signed certificate.
-#pragma warning disable CA5359
-            handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
-#pragma warning restore CA5359
-            return handler;
-        }
-
-        if (string.IsNullOrWhiteSpace(options.CaCertificatePath))
-        {
-            return handler;
-        }
-
-        var ca = X509CertificateLoader.LoadCertificateFromFile(options.CaCertificatePath);
-        handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
-        {
-            if (certificate is null)
-            {
-                return false;
-            }
-
-            if (errors == SslPolicyErrors.None)
-            {
-                return true;
-            }
-
-            // Only tolerate chain errors; name mismatches stay errors.
-            if ((errors & ~SslPolicyErrors.RemoteCertificateChainErrors) != SslPolicyErrors.None)
-            {
-                return false;
-            }
-
-            using var chain = new X509Chain();
-            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-            chain.ChainPolicy.CustomTrustStore.Add(ca);
-            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-            using var leaf = X509CertificateLoader.LoadCertificate(certificate.GetRawCertData());
-            return chain.Build(leaf);
-        };
-
-        return handler;
-    }
-}
-
-internal static class JsonNodeExtensions
-{
-    public static string? AsString(this JsonNode? node)
-    {
-        return node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
-    }
-
-    public static bool? AsBool(this JsonNode? node)
-    {
-        return node is JsonValue value && value.TryGetValue<bool>(out var flag) ? flag : null;
-    }
-
-    public static int? AsInt(this JsonNode? node)
-    {
-        if (node is not JsonValue value)
-        {
-            return null;
-        }
-
-        if (value.TryGetValue<int>(out var number))
-        {
-            return number;
-        }
-
-        return value.TryGetValue<string>(out var text) && int.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out number) ? number : null;
     }
 }
